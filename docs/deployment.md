@@ -1,4 +1,4 @@
-# Deploy Port FreeCommerce through Vercel
+# Deploy Port Sufferance through Vercel
 
 The app is a static Vite site. Vercel builds the source and serves `dist/`; there are no server functions, databases, environment variables, or API keys to configure. Vercel supports [Vite deployments](https://vercel.com/docs/frameworks/frontend/vite) and the selected [Node 24 runtime](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions).
 

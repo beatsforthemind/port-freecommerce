@@ -1,17 +1,7 @@
 import * as THREE from 'three';
 
-/** Shared, deliberately restrained character language; factories own no caches. */
-export const HUMAN_PALETTE = Object.freeze({
-  coats: ['#526563','#8b705b','#7d8181','#a09278','#4d5968','#796268','#a87351','#536054'],
-  trousers: ['#333e43','#43484a','#4c4e49','#384744'],
-  skin: ['#c9a58e','#bb8b6b','#a57656','#82583f','#674534','#49332c','#bf957c'],
-  hair: ['#1d1b1a','#2f241d','#46362a','#5f4a36','#6e452e','#63615d','#8f8c84','#7e6744'],
-  trim: ['#b4ad96','#766f60','#363d3e','#8d9b8c'],
-  // Close-fitting layers worn under a vest or an open jacket.
-  under: ['#3a4449','#8e968d','#5b6059','#2f3639','#a39a86'],
-  // Station issue: the amber of the deck markings, and the pale and teal of its signs.
-  signal: ['#c48a3f','#b7bea6','#6f9a96'],
-});
+/** Shared, deliberately restrained character language; the palette is plain data, kept with the wardrobe. */
+export {HUMAN_PALETTE} from './data/wardrobe.js';
 
 export const HUMAN_PROFILE = Object.freeze({
   height: 1.78, headY: 1.65, headScale: Object.freeze([.105,.13,.115]),

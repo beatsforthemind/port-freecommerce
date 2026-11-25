@@ -32,5 +32,5 @@ export const TRAVEL_PACK_PARTS=Object.freeze(pieces);
 export const TRAVEL_PACK_STRAPS=Object.freeze(pieces.filter(piece=>piece.type==='limb'));
 export const TRAVEL_PACK_TRIM=Object.freeze(pieces.filter(piece=>piece.type==='box'));
 export const TRAVEL_PACK_BODY=pieces[0];
-export function travelPackColor(index){return index%3===0?(index%2?'#89694f':'#68786b'):'#58685f';}
-export function travelPackPieceColor(piece,index){return piece.role==='body'?travelPackColor(index):piece.role==='flap'?'#888773':piece.role==='fastener'?'#b0ad96':'#3c4440';}
+// Pack colours are plain data, kept with the wardrobe.
+export {travelPackColor,travelPackPieceColor} from './data/wardrobe.js';

@@ -40,7 +40,7 @@ export function createFurnishings({importedTrees = false, glow = null} = {}) {
     ctx.fillStyle = '#9ca897'; ctx.fillRect(0, 0, 512, 256);
     ctx.fillStyle = '#263b3a'; ctx.fillRect(12, 12, 488, 232);
     ctx.strokeStyle = '#b3bda2'; ctx.lineWidth = 2; ctx.strokeRect(24, 24, 464, 208);
-    ctx.fillStyle = '#d6d8b5'; ctx.font = '600 31px sans-serif'; ctx.fillText('PFC / SERVICE 108', 43, 77);
+    ctx.fillStyle = '#d6d8b5'; ctx.font = '600 31px sans-serif'; ctx.fillText('PSF / SERVICE 108', 43, 77);
     ctx.font = '17px sans-serif'; ctx.fillText('AIR HANDLING · DECK 01', 43, 111);
     ctx.fillStyle = '#a4b29c'; ctx.font = '12px sans-serif'; ctx.fillText('MAINTENANCE CYCLE  327.06 / 04', 43, 145);
     for (let i = 0; i < 74; i++) { ctx.fillStyle = i % 3 ? '#d9ddbf' : '#758d7b'; ctx.fillRect(43 + i * 5, 169, i % 4 ? 2 : 4, 32); }
@@ -74,7 +74,7 @@ export function createFurnishings({importedTrees = false, glow = null} = {}) {
     ctx.fillStyle = '#233a38'; ctx.font = '600 88px sans-serif'; ctx.fillText('01', 27, 112);
     ctx.font = '600 26px sans-serif'; ctx.fillText('CONCOURSE', 160, 66); ctx.font = '16px sans-serif'; ctx.fillText('PASSENGER REST AREA', 160, 101);
     ctx.fillRect(28, 147, 455, 3); ctx.font = '18px sans-serif'; ctx.fillText('ALL ROUTES CONTINUE FROM HERE.', 28, 192);
-    ctx.font = '12px sans-serif'; ctx.fillText('INDEPENDENT TRADE STATION / FREECOMMERCE', 28, 222);
+    ctx.font = '12px sans-serif'; ctx.fillText('INDEPENDENT TRADE STATION / SUFFERANCE', 28, 222);
   });
   tile(7, () => {
     ctx.strokeStyle = '#9bb39a'; ctx.lineWidth = 3; ctx.strokeRect(16, 16, 480, 224);

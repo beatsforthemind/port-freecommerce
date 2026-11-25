@@ -19,7 +19,7 @@ const surfaceUsers = new Map();
 // without making each rib, shop shutter, or handrail a separate draw call.
 export function createStation({glow = null, signage = null} = {}) {
   const group = new THREE.Group();
-  group.name = 'Port FreeCommerce / main concourse';
+  group.name = 'Port Sufferance / main concourse';
   // The station normally letters its signs on the sheet it is handed; on its
   // own, in a preview or a test, it keeps one for itself.
   const ownSignage = signage ? null : createSignage();
@@ -265,7 +265,7 @@ export function createStation({glow = null, signage = null} = {}) {
   box(materials.rib, 0, 22, -130, 64, .35, .8);
   box(materials.glass, 0, 21.1, -130.1, 61.5, 22, .03);
   box(materials.amber, 0, 8.7, -128.9, 29, .13, .1);
-  text('PORT FREECOMMERCE', 0, 29, -128.6, 28, 3.1, { color: '#e8dfc8', background: null, size: 84 });
+  text('PORT SUFFERANCE', 0, 29, -128.6, 28, 3.1, { color: '#e8dfc8', background: null, size: 84 });
   text('TRANSIT DOCKS     01 — 12     ↑', 0, 7.25, -128.8, 26, 1.4, { color: '#ffd28b', background: '#1e2c30', size: 62 });
 
   // Entry end is deliberately distant and layered rather than a flat end wall.
@@ -296,7 +296,7 @@ export function createStation({glow = null, signage = null} = {}) {
     glow.beam([Math.sin(a) * 6.8, 18 + Math.cos(a) * 6.8, -25], [Math.sin(b) * 6.8, 18 + Math.cos(b) * 6.8, -25], .55, '#ffb65e', .42, false);
   }
   for (const x of [-6.5, 6.5]) beam(materials.dark, [x, 23.4, -25], [x, 34, -25], .12);
-  text('P / F C', 0, 19.2, -24.35, 9.4, 2.2, { background: null, color: '#e8e6d6', size: 125 });
+  text('P / S F', 0, 19.2, -24.35, 9.4, 2.2, { background: null, color: '#e8e6d6', size: 125 });
   text('FREE TRADE. EVERY ORBIT.', 0, 16.5, -24.35, 9.8, .8, { background: null, color: '#dfb77c', size: 58 });
   box(materials.dark, 0, 9, -25, 17, 2.0, .65);
   box(materials.amber, -8.4, 9, -24.6, .12, 2, .05);
@@ -362,8 +362,8 @@ export function createStation({glow = null, signage = null} = {}) {
   const promenadeSigns=createPromenadeSigns({group,shops:PROMENADE_SHOPS,height:PROMENADE_HEIGHT});
   const keepers=buildPromenadeKeepers({group,anchors:promenade.vendorAnchors,height:PROMENADE_HEIGHT});
   const shopLandmarks=PROMENADE_SHOPS.map(shop=>({
-    x:shop.side*26.1,y:PROMENADE_HEIGHT,z:shop.z,radius:2.7,
-    code:`PFC / DECK 02 / ${shop.side<0?'WEST':'EAST'} TRADE WALK`,
+    id:shop.id,x:shop.side*26.1,y:PROMENADE_HEIGHT,z:shop.z,radius:2.7,
+    code:`PSF / DECK 02 / ${shop.side<0?'WEST':'EAST'} TRADE WALK`,
     title:shop.name,hint:`Inspect ${shop.name}`,text:shop.description,
   }));
   if (ownSignage) { ownSignage.build(); group.add(ownSignage.group); }
@@ -412,6 +412,8 @@ export function createStation({glow = null, signage = null} = {}) {
   return {
     group, colliders, surfaces:access.surfaces, journeySurfaces:access.journeySurfaces,
     shops:PROMENADE_SHOPS,promenadeStats,
+    // Where the promenade's shopkeepers stand and what they wear; each `id` is its shop's.
+    keepers:keepers.placements,
     landmarks:[...access.landmarks,...shopLandmarks,...deckShops.landmarks], routes:access.routes,
     // Shown once the visitor is inside: on the arrival title it sits behind the copy.
     titleCardHidden:access.titleCardHidden,

@@ -18,9 +18,12 @@ import { createStationPlan } from './station-plan.js';
 import { createPublicLifts } from './public-lifts.js';
 import {createEscalators} from './escalators.js';
 import { CONCOURSE_LEVELS, PUBLIC_LIFT_SHAFTS, concourseLevelAt } from './concourse-levels.js';
-import { box, panelMaterial, glowMaterial } from './kit.js';
 import { createSignage } from './signage.js';
 import { createSectorVisibility } from './visibility.js';
+import { createShell } from './app/shell.js';
+import { createInteractions } from './app/interactions.js';
+import { createTerminals } from './app/terminals.js';
+import { storage, STORAGE_KEYS } from './app/storage.js';
 
 const $ = (selector) => document.querySelector(selector);
 const canvas = $('#station');
@@ -38,30 +41,6 @@ const sectors = {
   galleries: {name:'Lantern galleries',description:'Concourse / Deck 03',position:[-24,19.375,-52],yaw:-Math.PI/2},
   express: {name:'Express overlook',description:'Concourse / Deck 04',position:[-27,25.11,-58],yaw:-Math.PI/2},
 };
-const terminalData = [
-  { x: -10, z: 18, code: 'PFC—001 / PUBLIC ARRIVALS', title: 'Welcome to the in-between.', text: [
-    'Port FreeCommerce recognizes all valid transit credentials and no particular allegiance. Please keep your belongings, your contracts, and your opinions close.',
-    'The <strong>Exchange</strong> winds west of the concourse. The <strong>Observation Gallery</strong> rises east toward the rings. Departures branch into three boarding piers at the far end. Long amber ramps near Arrivals lead to the <strong>Deck 02 public promenade</strong>. Three <strong>escalator pairs</strong> connect Decks 01 and 02 at Arrivals, Interchange, and Departures: west goes up, east goes down. The <strong>lantern lifts</strong> beside the northern rest bays serve all four concourse decks, including the Lantern Galleries and Express Overlook.',
-    'Station notice: the security feed is functioning normally. It has always been functioning normally.',
-  ] },
-  { x: 89, z: -20, code: 'PFC—029 / ORBITAL OBSERVATION', title: 'Everything keeps moving.', text: [
-    'The gas giant below is designated <strong>Pelagos</strong> by local navigators. Its upper cloud bands travel faster than most commercial freighters. You are currently watching a storm larger than a continent.',
-    'The gallery is a quiet zone. Recording, thinking, and doing absolutely nothing are permitted. For once, none of these activities carries a fee.',
-    'An automated cleaning drone would like you to know that the glass has just been cleaned.',
-  ] },
-  { x: -72, z: 30, code: 'PFC—103 / COMMERCIAL DIRECTORY', title: 'Anything, for a price.', text: [
-    '<strong>Salt + Static</strong> — preserved delicacies from places you have never been. <strong>Second Orbit</strong> — pre-owned equipment with a convincingly blank history.',
-    '<strong>Hot Noodles</strong> — open throughout all recognized station cycles. No questions. Actual noodles. The stall owner considers both facts equally important.',
-    'All transactions are final unless you know someone. Management cannot confirm whether you know someone.',
-  ] },
-  { x: 5, z: -164, code: 'PFC—407 / TRANSIT AUTHORITY', title: 'There is always another ship.', text: [
-    '<strong>Dock 07 · Long-haul transport</strong><br>Status: cargo transfer in progress. Passenger boarding will begin when cargo transfer ends. Cargo transfer will end when it is finished.',
-    '<strong>Gate 06</strong> branches west for the orbital shuttle. <strong>Gate 07</strong> continues ahead to the liner. <strong>Gate 08</strong> branches east for the freight tender. Passenger routing ends at the sealed locks.',
-    'Please do not follow unaccompanied service units into maintenance corridors. The service units have their own problems.',
-    'Your next destination can wait a little longer. Take the long way back.',
-  ] },
-];
-const interactables = [...terminalData];
 const conversations = [
   {sector: 'concourse', x: 0, z: 36, radius: 29, speaker: 'PASSING TRAVELERS', lines: ['The departure time is local. The delay is universal.', 'I booked the quiet compartment. Apparently that was a suggestion.', 'Same station next orbit? If the contract lets us.']},
   {sector: 'concourse', x: -17.5, z: 42, radius: 18, speaker: 'TEA CARAVAN / TRANSLATED', lines: ['If it remembers rain, it is real tea.', 'One cup for the journey. Another for the person you were before it.']},
@@ -72,19 +51,22 @@ const conversations = [
   {sector: 'docks', x: 0, z: -155, radius: 28, speaker: 'DOCK CREW / LOCAL CHANNEL', lines: ['The little crate is heavier. The large crate is angry.', 'Boarding group seven: please stop rejoining boarding group six.', 'The next ship is somebody’s way home. Treat it accordingly.']},
 ];
 
+// The shell owns the mode, dialogs, toast and keys; interactions own what E reaches.
+const shell = createShell({isTouch});
+const {toast, openDialog, closeAllDialogs} = shell;
+const interactions = createInteractions({canInteract: () => shell.mode === 'exploring'});
+const terminals = createTerminals({openDialog});
+for (const terminal of terminals.data) interactions.add(terminal);
+// A lantern lift in reach takes priority over anything listed.
+interactions.addProvider(position => publicLifts?.getInteraction(position) || null, 1, useLift);
+
 let scene, camera, renderer, lighting, governor, glowLayer, signage, visibility, station, districts, controls, audio, atmosphere, furnishings, population, commerce, stationLife, importedModels, navigation, journeyNavigation, stationPlan, publicLifts, escalators;
-let mode = 'arrival';
 let activeSector = '';
 let elapsed = 0;
-let currentTerminal = null;
-let toastTimer;
 let animationFrame;
 let transitTimer;
-let intentionalUnlock = false;
-let ready = false;
 let reducedMotion = prefersReducedMotion.matches;
 const visited = new Set();
-const terminalScreens = [];
 const colliders = [];
 const effectContext = {reducedMotion};
 const roomAtmospheres = {
@@ -96,10 +78,7 @@ const roomAtmospheres = {
 let lastDeckLabel='';
 let disposed=false;
 let lastSceneRender=-Infinity;
-const terminalGroups=[];
 let pixelRatioQuery=null;
-const interactionHint = $('#interaction-hint');
-const touchInteract = $('#touch-interact');
 const compassHeading = $('#compass-heading');
 let lastHeading = '';
 let chatterEnabled = true;
@@ -113,16 +92,13 @@ let audioVolume = .55;
 let footstepsEnabled = true;
 let selectedLift = null;
 let lastLiftRide = false;
-let lastInteractionLabel = '';
-try {
-  const storedVolume = localStorage.getItem('pfc-audio-volume');
-  if (storedVolume !== null && Number.isFinite(Number(storedVolume))) audioVolume = Math.max(0,Math.min(1,Number(storedVolume)));
-  footstepsEnabled = localStorage.getItem('pfc-audio-footsteps') !== 'false';
-} catch { /* Settings remain available when browser storage is unavailable. */ }
+// Settings remain available when browser storage is unavailable.
+const storedVolume = storage.read(STORAGE_KEYS.audioVolume);
+if (storedVolume !== null && Number.isFinite(Number(storedVolume))) audioVolume = Math.max(0,Math.min(1,Number(storedVolume)));
+footstepsEnabled = storage.read(STORAGE_KEYS.footsteps) !== 'false';
 const chatter = $('#station-chatter');
 const chatterSpeaker = $('#chatter-speaker');
 const chatterLine = $('#chatter-line');
-const interactionLabel = $('#interaction-label');
 
 function syncAudioControls() {
   const enabled = audio?.enabled ?? false;
@@ -149,7 +125,7 @@ function updateConversations(dt) {
   if (chatterTick < .25) return;
   chatterTick = 0;
   const now = performance.now() / 1000;
-  if (mode !== 'exploring' || !chatterEnabled || currentTerminal || $('#toast').classList.contains('visible')) {
+  if (shell.mode !== 'exploring' || !chatterEnabled || interactions.current || $('#toast').classList.contains('visible')) {
     chatter.classList.remove('visible');
     return;
   }
@@ -180,13 +156,6 @@ function updateConversations(dt) {
   shownConversations++;
 }
 
-function toast(message) {
-  $('#toast').textContent = message;
-  $('#toast').classList.add('visible');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => $('#toast').classList.remove('visible'), 4000);
-}
-
 function showError(error) {
   console.error(error);
   $('#loading').hidden = true;
@@ -198,7 +167,7 @@ function canWalk(x, z, feet) {
   if(!navigation?.canWalk(x,z,feet))return false;
   // People are solid to a visitor on foot, though never a trap: a step that
   // moves away from someone is always allowed.
-  if(mode==='exploring'&&camera) {
+  if(shell.mode==='exploring'&&camera) {
     const fromX=camera.position.x,fromZ=camera.position.z;
     if(population?.obstructs(x,z,feet,fromX,fromZ)||districts?.obstructs(x,z,feet,fromX,fromZ))return false;
   }
@@ -206,34 +175,17 @@ function canWalk(x, z, feet) {
 }
 
 function updateNearbyInteractable() {
-  let next=null;
-  if(mode==='exploring'&&!publicLifts?.riding){
-    next=publicLifts?.getInteraction(camera.position)||null;
-    if(!next){
-      let nearest=Infinity;
-      for(const terminal of interactables){
-        const distance=(terminal.x-camera.position.x)**2+(terminal.z-camera.position.z)**2+((terminal.y||0)-(camera.position.y-1.75))**2;
-        if(distance<(terminal.radius??3.8)**2&&distance<nearest){next=terminal;nearest=distance;}
-      }
-    }
-  }
-  const hint=next?.hint||'Read terminal';
-  if(currentTerminal===next&&lastInteractionLabel===hint)return;
-  currentTerminal=next;
-  lastInteractionLabel=hint;
-  interactionHint.hidden=!next;
-  touchInteract.hidden=!next;
-  interactionLabel.textContent=hint;
-  touchInteract.setAttribute('aria-label',hint);
+  // Nothing is in reach on the title view, in a dialog, in transit, or while a lift is moving.
+  interactions.update(shell.mode==='exploring'&&!publicLifts?.riding?camera.position:null);
 }
 
 function liftStateChanged() {
   if(!publicLifts||!camera||disposed)return;
   const riding=publicLifts.riding;
-  if(lastLiftRide&&!riding&&mode==='exploring')toast(`LANTERN LIFT / ${concourseLevelAt(camera.position.y-1.75).label.toUpperCase()}`);
+  if(lastLiftRide&&!riding&&shell.mode==='exploring')toast(`LANTERN LIFT / ${concourseLevelAt(camera.position.y-1.75).label.toUpperCase()}`);
   lastLiftRide=riding;
-  currentTerminal=null;
-  if(ready)updateNearbyInteractable();
+  interactions.clear();
+  if(shell.ready)updateNearbyInteractable();
 }
 
 function cancelPublicRide() {
@@ -298,59 +250,6 @@ function watchPixelRatio() {
 
 function handlePixelRatioChange() {resizeViewport();watchPixelRatio();}
 
-function disposeTerminals() {
-  const geometries=new Set(),materials=new Set(),textures=new Set();
-  // Markers are lettered on the shared sheet, which the signage releases.
-  for(const marker of terminalScreens)marker.removeFromParent();
-  for(const group of terminalGroups){
-    group.traverse(node=>{if(!node.isMesh)return;geometries.add(node.geometry);for(const material of Array.isArray(node.material)?node.material:[node.material]){materials.add(material);for(const value of Object.values(material))if(value?.isTexture)textures.add(value);}});
-    group.removeFromParent();
-  }
-  geometries.forEach(resource=>resource.dispose());
-  materials.forEach(resource=>resource.dispose());
-  textures.forEach(resource=>resource.dispose());
-  terminalGroups.length=terminalScreens.length=0;
-}
-
-function buildTerminals({importedComputer = false} = {}) {
-  const base = panelMaterial({color: '#5b6861', metalness: .5});
-  const dark = panelMaterial({color: '#1b2b2e'});
-  const glow = glowMaterial('#d9b27d');
-  for (const [index, data] of terminalData.entries()) {
-    const group = new THREE.Group();
-    data.y = navigation.heightAt(data.x,data.z);
-    group.position.set(data.x, data.y, data.z);
-    if (data.x > 32) group.rotation.y = -Math.PI / 2;
-    if (data.x < -32) group.rotation.y = Math.PI / 2;
-    const usesImportedComputer = importedComputer && index < 2;
-    if (!usesImportedComputer) {
-      box(group, base, 0, .55, 0, 1.15, 1.1, .8);
-      box(group, dark, 0, 1.4, 0, 1.65, 1.1, .32);
-      // The lamp bar overhangs the housing: at the same width their ends shared a plane.
-      box(group, glow, 0, 1.95, .05, 1.7, .04, .35);
-      // The screen is a fixed sign, read at arm's length; the terminal only turns it.
-      const turn = group.rotation.y;
-      // It stands 3 cm proud of the housing: at 1 cm the two fought from the far end of the hall.
-      signage.add('STATION / INFO', {x: data.x + Math.sin(turn) * .19, y: data.y + 1.43, z: data.z + Math.cos(turn) * .19, width: 1.43, height: .61, yaw: turn,
-        scale: 55, density: 360, color: '#d0d8b7', background: '#263e3d', layer: sectorAt(data.x, data.z)});
-    }
-    const marker = signage.sprite('+', {width: .5, height: .5, density: 256, color: '#e7b37e'});
-    marker.position.set(0, 2.8, 0);
-    group.add(marker);
-    terminalScreens.push(marker);
-    marker.userData.inverseParent = group.quaternion.clone().invert();
-    scene.add(group);
-    terminalGroups.push(group);
-    if (!usesImportedComputer) colliders.push({minX: data.x - .7, maxX: data.x + .7, minZ: data.z - .6, maxZ: data.z + .6,minY:data.y,maxY:data.y+2.1});
-  }
-}
-
-function releaseMouse() {
-  intentionalUnlock = true;
-  controls.setActive(false);
-  setTimeout(() => { intentionalUnlock = false; }, 150);
-}
-
 function updateSector(announce = true) {
   const {x, z} = camera.position;
   const id = sectorAt(x,z);
@@ -371,11 +270,11 @@ function updateSector(announce = true) {
 }
 
 function beginExploring() {
-  if (!ready) return;
+  if (!shell.ready) return;
   clearTimeout(transitTimer);
   $('#transition').classList.remove('active');
   closeAllDialogs(false);
-  mode = 'exploring';
+  shell.setMode('exploring');
   cancelPublicRide();
   document.body.classList.add('exploring');
   $('#arrival').hidden = true;
@@ -390,49 +289,16 @@ function beginExploring() {
 function returnToArrival() {
   clearTimeout(transitTimer);
   $('#transition').classList.remove('active');
-  mode = 'arrival';
+  shell.setMode('arrival');
   cancelPublicRide();
   effectContext.sector='concourse';
   closeAllDialogs(false);
-  releaseMouse();
+  shell.releaseMouse();
   $('#exploration').hidden = true;
   $('#arrival').hidden = false;
   document.body.classList.remove('exploring');
   updateNearbyInteractable();
   chatter.classList.remove('visible');
-}
-
-function resume() {
-  if (mode === 'arrival') return;
-  closeAllDialogs(false);
-  mode = 'exploring';
-  controls.requestLock();
-}
-
-function closeAllDialogs(resumeAfter = true) {
-  document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
-  if (resumeAfter && mode !== 'arrival') {
-    mode = 'exploring';
-    controls.setActive(true);
-  }
-}
-
-function openDialog(id) {
-  if (mode === 'arrival' || mode === 'transit' || !ready) return;
-  mode = 'paused';
-  releaseMouse();
-  closeAllDialogs(false);
-  if (id === '#map-dialog') stationPlan?.update(camera.position,activeSector);
-  $(id).showModal();
-}
-
-function interact() {
-  if (mode !== 'exploring' || !currentTerminal) return;
-  if(currentTerminal.shaftId){useLift(currentTerminal);return;}
-  $('#terminal-code').textContent = currentTerminal.code;
-  $('#terminal-title').textContent = currentTerminal.title;
-  $('#terminal-body').innerHTML = currentTerminal.text.map(p => `<p>${p}</p>`).join('');
-  openDialog('#terminal-dialog');
 }
 
 async function init() {
@@ -473,7 +339,7 @@ async function init() {
   journeyNavigation=createNavigation({surfaces:[...(station.journeySurfaces||station.surfaces),...districtSurfaces],colliders});
   for (const layout of districts.layouts) {
     if(layout.spawn)Object.assign(sectors[layout.id],layout.spawn);
-    if(layout.terminal)Object.assign(terminalData[layout.id==='market'?2:layout.id==='docks'?3:1],layout.terminal);
+    if(layout.terminal)Object.assign(terminals.data[layout.id==='market'?2:layout.id==='docks'?3:1],layout.terminal);
   }
   importedModels = await createImportedModels({renderer, camera, floorHeight:navigation.heightAt, prefetched:modelFiles});
   if(disposed){importedModels.dispose();return;}
@@ -498,17 +364,21 @@ async function init() {
     'Borrowed Parts': 'A service unit waits patiently beside its own spare arm. Someone has polished its casing around a much older scratch. The technician has left that scratch alone.',
     'Orbital Orchard': 'Each suspended pod contains a different season. The caretaker turns the whole garden a few degrees every station morning, following a sun that is not here.',
   };
-  for (const entry of commerce.vignettes) interactables.push({
+  // Traders and landmarks are read in the terminal dialog, like the terminals themselves.
+  for (const entry of commerce.vignettes) interactions.add({
+    id: `trader-${entry.name.toLowerCase().replaceAll(' ','-')}`,
     x: entry.x, z: entry.z, y:navigation.heightAt(entry.x,entry.z), radius: 4.8,
-    code: 'PFC / INDEPENDENT TRADE', title: entry.name, hint: `Inspect ${entry.name}`,
+    code: 'PSF / INDEPENDENT TRADE', title: entry.name, hint: `Inspect ${entry.name}`,
     text: [entry.text, tradeNotices[entry.name]].filter(Boolean),
+    use: terminals.read,
   });
-  for(const landmark of [...station.landmarks,...districts.layouts.flatMap(layout=>layout.landmarks||[])])interactables.push({
+  for(const landmark of [...station.landmarks,...districts.layouts.flatMap(layout=>layout.landmarks||[])])interactions.add({
     ...landmark,y:landmark.y??navigation.heightAt(landmark.x,landmark.z),radius:landmark.radius||4,
-    code:landmark.code||'PFC / LOCAL DIRECTORY',hint:landmark.hint||`Explore ${landmark.title}`,
+    code:landmark.code||'PSF / LOCAL DIRECTORY',hint:landmark.hint||`Explore ${landmark.title}`,
     text:Array.isArray(landmark.text)?landmark.text:[landmark.text],
+    use:terminals.read,
   });
-  buildTerminals({importedComputer: importedModels.loaded.computer});
+  terminals.build({scene, navigation, signage, colliders, importedComputer: importedModels.loaded.computer});
   signage.build();
   scene.add(signage.group);
   population = createPopulation({districtLayouts:districts.layouts,promenadeRoutes:station.routes,navigation:journeyNavigation});
@@ -520,11 +390,10 @@ async function init() {
     canWalk,
     heightAt:navigation.heightAt,
     transportAt:escalators.transportAt,
-    onLockChange(locked) {
-      if (!locked && !intentionalUnlock && mode === 'exploring') openDialog('#pause-dialog');
-    },
-    onInteract: interact,
+    onLockChange: shell.handleLockChange,
+    onInteract: interactions.interact,
   });
+  shell.attachControls(controls);
 
   // Shadows and reflections are settled before the first frame. Shaders link
   // off the main thread first, so the probe capture and the opening frames do
@@ -550,21 +419,21 @@ async function init() {
     previousTime = now;
     if (document.hidden) { governor.reset(); return; }
     elapsed += dt;
-    publicLifts.update(dt,{camera,controls,mode,reducedMotion});
-    escalators.update(dt,{camera,controls,mode,reducedMotion});
-    if (mode === 'arrival') {
+    publicLifts.update(dt,{camera,controls,mode:shell.mode,reducedMotion});
+    escalators.update(dt,{camera,controls,mode:shell.mode,reducedMotion});
+    if (shell.mode === 'arrival') {
       const drift = reducedMotion ? 0 : Math.sin(elapsed * .075);
       camera.position.set(12.5 + drift * .65, 10.5 + drift * .2, 66);
       camera.lookAt(-3, 10, -58);
     } else {
       controls.update(dt, elapsed);
-      if (mode === 'exploring') {
+      if (shell.mode === 'exploring') {
         updateSector();
         updateNearbyInteractable();
         if (frameCount % 8 === 0) {
           const level=concourseLevelAt(camera.position.y-1.75);
           const deck=publicLifts.riding?'LANTERN LIFT / LOOK AROUND':controls.passiveTransport?`ESCALATOR / TO DECK ${camera.position.x<0?'02':'01'}`:activeSector==='concourse'?`DECK ${String(level.number).padStart(2,'0')} / ${level.short}`:activeSector==='observation'&&camera.position.x>64?'PANORAMIC TERRACE':activeSector==='market'?'EXCHANGE STREETS':activeSector==='docks'?'BOARDING PIERS':'DECK 01 / PUBLIC DECK';
-          if(deck!==lastDeckLabel){$('#deck-name').textContent=`PORT FREECOMMERCE / ${deck}`;lastDeckLabel=deck;}
+          if(deck!==lastDeckLabel){$('#deck-name').textContent=`PORT SUFFERANCE / ${deck}`;lastDeckLabel=deck;}
           const heading = ((-THREE.MathUtils.radToDeg(controls.yaw) % 360) + 360) % 360;
           const cardinal = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(heading / 45) % 8];
           if (cardinal !== lastHeading) { compassHeading.textContent = cardinal; lastHeading = cardinal; }
@@ -574,7 +443,7 @@ async function init() {
     // The eye is placed: decide whether any opening to the concourse is in view.
     effectContext.concourseSeen = visibility.update();
     // One fascia sits directly behind the arrival copy; it belongs to the walk-through.
-    for(const sign of station.titleCardHidden||[])sign.visible=mode!=='arrival';
+    for(const sign of station.titleCardHidden||[])sign.visible=shell.mode!=='arrival';
     station.update?.(dt, elapsed, effectContext);
     districts.update?.(dt, elapsed, effectContext);
     population.update(dt, elapsed, effectContext);
@@ -583,30 +452,27 @@ async function init() {
     importedModels.update(dt, elapsed, effectContext);
     atmosphere.update(dt, elapsed, effectContext);
     updateConversations(dt);
-    effectContext.mode = publicLifts.riding||(controls.passiveTransport&&!controls.moving)?'riding':mode;
-    effectContext.yaw = mode === 'arrival' ? camera.rotation.y : controls.yaw;
+    effectContext.mode = publicLifts.riding||(controls.passiveTransport&&!controls.moving)?'riding':shell.mode;
+    effectContext.yaw = shell.mode === 'arrival' ? camera.rotation.y : controls.yaw;
     effectContext.serviceTime = stationLife.serviceTime;
     audio.update(camera.position, elapsed, effectContext);
-    const room=roomAtmospheres[mode==='arrival'?'concourse':activeSector]||roomAtmospheres.concourse;
+    const room=roomAtmospheres[shell.mode==='arrival'?'concourse':activeSector]||roomAtmospheres.concourse;
     const blend=1-Math.exp(-dt*1.8);
     scene.fog.color.lerp(room.color,blend);
     scene.fog.density+=(room.density-scene.fog.density)*blend;
-    lighting.update(dt,mode==='arrival'?'concourse':activeSector||'concourse',effectContext.concourseSeen);
+    lighting.update(dt,shell.mode==='arrival'?'concourse':activeSector||'concourse',effectContext.concourseSeen);
     glowLayer.update(scene.fog.density);
-    terminalScreens.forEach((marker, i) => {
-      if (!reducedMotion) marker.position.y = 2.8 + Math.sin(elapsed * 1.5 + i) * .1;
-      marker.quaternion.copy(marker.userData.inverseParent).multiply(camera.quaternion);
-    });
+    terminals.update(elapsed, camera, reducedMotion);
     // Keep station activity advancing while menus use a cheaper background.
-    if(mode==='paused'&&now-lastSceneRender<1000/15)return;
+    if(shell.mode==='paused'&&now-lastSceneRender<1000/15)return;
     lastSceneRender=now;
     renderer.info.reset();
     renderer.render(scene,camera);
     // Menus render at a deliberate 15 Hz, which says nothing about the hardware.
-    if(mode==='paused')governor.reset();else governor.sample(interval);
+    if(shell.mode==='paused')governor.reset();else governor.sample(interval);
     frameCount++;
     if (frameCount === 3) {
-      ready = true;
+      shell.markReady();
       $('#enter-button').disabled = false;
       $('#enter-label').textContent = 'ENTER THE STATION';
       $('#loading').classList.add('done');
@@ -618,8 +484,8 @@ async function init() {
 
   // A small read-only bridge makes local smoke tests and future development easy.
   window.stationExperience = {
-    get state() { return {ready, mode, sector: activeSector, visited: [...visited], position: camera.position.toArray(), yaw: controls.yaw, floorHeight:navigation.heightAt(camera.position.x,camera.position.z,camera.position.y-1.75), drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, points: renderer.info.render.points, textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries, resolution:{pixelRatio:renderer.getPixelRatio(),width:canvas.width,height:canvas.height}, quality:{...governor.stats,lighting:lighting.stats,glow:glowLayer.stats,signage:signage.stats,visibility:visibility.stats}, atmosphere: atmosphere.stats, furnishings: furnishings.stats, population: population.stats, commerce: commerce.stats, stationLife: stationLife.stats, importedModels: importedModels.stats, architecture:districts.layouts.map(({id,stats})=>({id,...stats})), concourse:station.stats, conversations: shownConversations, sound: audio.enabled, audio:audio.stats}; },
-    get places() { return interactables.map(item => ({name: item.title || item.code, x: item.x, z: item.z, radius: item.radius || 3.8})); },
+    get state() { return {ready: shell.ready, mode: shell.mode, sector: activeSector, visited: [...visited], position: camera.position.toArray(), yaw: controls.yaw, floorHeight:navigation.heightAt(camera.position.x,camera.position.z,camera.position.y-1.75), drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, points: renderer.info.render.points, textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries, resolution:{pixelRatio:renderer.getPixelRatio(),width:canvas.width,height:canvas.height}, quality:{...governor.stats,lighting:lighting.stats,glow:glowLayer.stats,signage:signage.stats,visibility:visibility.stats}, atmosphere: atmosphere.stats, furnishings: furnishings.stats, population: population.stats, commerce: commerce.stats, stationLife: stationLife.stats, importedModels: importedModels.stats, architecture:districts.layouts.map(({id,stats})=>({id,...stats})), concourse:station.stats, conversations: shownConversations, sound: audio.enabled, audio:audio.stats}; },
+    get places() { return interactions.list().map(item => ({name: item.title || item.code, x: item.x, z: item.z, radius: item.radius || 3.8})); },
     get npcBehavior() { return {population:population.behaviorSnapshot ?? [], commuters:districts.behaviorSnapshot ?? []}; },
     get lifts() { return publicLifts.snapshot; },
     get publicLiftStats() { return publicLifts.stats; },
@@ -634,39 +500,23 @@ async function init() {
 }
 
 $('#enter-button').addEventListener('click', beginExploring);
-$('#home').addEventListener('click', (event) => { event.preventDefault(); if (ready) returnToArrival(); });
-$('#resume-button').addEventListener('click', resume);
+$('#home').addEventListener('click', (event) => { event.preventDefault(); if (shell.ready) returnToArrival(); });
 $('#return-button').addEventListener('click', returnToArrival);
-$('#map-button').addEventListener('click', () => openDialog('#map-dialog'));
-$('#help-button').addEventListener('click', () => openDialog('#help-dialog'));
-$('#pause-button').addEventListener('click', () => openDialog('#pause-dialog'));
-$('#touch-interact').addEventListener('click', interact);
-document.querySelectorAll('[data-close]').forEach(button => button.addEventListener('click', () => {
-  closeAllDialogs();
-  if (!isTouch) controls.requestLock();
-}));
-document.querySelectorAll('dialog').forEach(dialog => {
-  dialog.addEventListener('cancel', (event) => { event.preventDefault(); closeAllDialogs(); });
-  dialog.addEventListener('click', event => {
-    if (event.target === dialog) {
-      const rect = dialog.getBoundingClientRect();
-      if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) closeAllDialogs();
-    }
-  });
-});
+// The map is redrawn around the visitor each time it opens.
+shell.registerDialog('#map-dialog', {beforeOpen: () => stationPlan?.update(camera.position,activeSector)});
 
 document.querySelectorAll('[data-sector]').forEach(button => button.addEventListener('click', () => {
   const id = button.dataset.sector;
   const sector = sectors[id];
   closeAllDialogs(false);
-  mode = 'transit';
+  shell.setMode('transit');
   updateNearbyInteractable();
   $('#transition').classList.add('active');
   clearTimeout(transitTimer);
   transitTimer = setTimeout(() => {
     cancelPublicRide();
     controls.teleport(sector.position, sector.yaw);
-    mode = 'exploring';
+    shell.setMode('exploring');
     controls.setActive(true);
     updateSector();
     updateNearbyInteractable();
@@ -694,12 +544,12 @@ $('#audio-volume').addEventListener('input', event => {
   audioVolume = Number(event.target.value)/100;
   audio?.setVolume(audioVolume);
   syncAudioControls();
-  try { localStorage.setItem('pfc-audio-volume',String(audioVolume)); } catch { /* Keep the current setting in memory. */ }
+  storage.write(STORAGE_KEYS.audioVolume,audioVolume); // On refusal the setting stays in memory.
 });
 $('#footsteps-setting').addEventListener('change', event => {
   footstepsEnabled = event.target.checked;
   audio?.setFootstepsEnabled(footstepsEnabled);
-  try { localStorage.setItem('pfc-audio-footsteps',String(footstepsEnabled)); } catch { /* Keep the current setting in memory. */ }
+  storage.write(STORAGE_KEYS.footsteps,footstepsEnabled); // On refusal the setting stays in memory.
 });
 $('#fullscreen-button').addEventListener('click', async () => {
   try {
@@ -719,24 +569,6 @@ $('#chatter-setting').addEventListener('change', (event) => {
   chatterEnabled = event.target.checked;
   if (!chatterEnabled) chatter.classList.remove('visible');
 });
-document.addEventListener('keydown', (event) => {
-  if (!ready || mode === 'arrival' || mode === 'transit' || event.repeat || event.metaKey || event.ctrlKey || /INPUT|TEXTAREA/.test(event.target.tagName)) return;
-  if (event.code === 'KeyM') {
-    event.preventDefault();
-    if ($('#map-dialog').open) closeAllDialogs();
-    else openDialog('#map-dialog');
-  }
-  if (event.key === '?' || event.code === 'KeyH') {
-    event.preventDefault();
-    if ($('#help-dialog').open) closeAllDialogs();
-    else openDialog('#help-dialog');
-  }
-  if (event.code === 'Escape' && mode === 'exploring' && !controls.locked) {
-    event.preventDefault();
-    openDialog('#pause-dialog');
-  }
-});
-
 window.addEventListener('pageshow',event=>{if(event.persisted){resizeViewport();watchPixelRatio();}});
 window.addEventListener('pagehide', event => {
   // Cached history entries retain this live scene and its animation callback.
@@ -745,7 +577,7 @@ window.addEventListener('pagehide', event => {
   cancelAnimationFrame(animationFrame);
   window.removeEventListener('resize',resizeViewport);
   pixelRatioQuery?.removeEventListener('change',handlePixelRatioChange);
-  clearTimeout(toastTimer);
+  shell.dispose();
   clearTimeout(transitTimer);
   publicLifts?.cancelRide(controls);
   publicLifts?.dispose();
@@ -761,11 +593,26 @@ window.addEventListener('pagehide', event => {
   importedModels?.dispose();
   districts?.dispose();
   station?.dispose();
-  disposeTerminals();
+  terminals.dispose();
   signage?.dispose();
   glowLayer?.dispose();
   lighting?.dispose();
   renderer?.dispose();
 });
 
-init().catch(showError);
+// Seams for a layer built on the station, such as a game. Nothing here changes what the
+// station does by itself.
+export { shell, interactions, terminals, storage };
+/** Who stands where and what they wear. Its lists are empty until the station is built: await `built`. */
+export const world = {
+  /** Promenade shopkeepers: `{id, side, x, y, z, height, pose, wardrobe}`, `id` being the shop's. */
+  get keepers() { return station?.keepers ?? []; },
+  /** Exchange stallkeepers: `{id, stall, index, x, y, z, yaw, height, wardrobe}`. */
+  get stallkeepers() { return districts?.layouts.find(layout => layout.id === 'market')?.stallkeepers ?? []; },
+  /** `{id, wardrobe}` for each human resident, by the ids of the behaviour snapshot. */
+  get residents() { return population?.wardrobes ?? []; },
+  /** `{id, wardrobe}` for each concourse commuter. */
+  get commuters() { return districts?.commuterWardrobes ?? []; },
+};
+/** Settles when the station is built: with `world`, or with null if it could not be opened. */
+export const built = init().then(() => world, error => { showError(error); return null; });

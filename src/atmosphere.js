@@ -10,7 +10,7 @@ import * as THREE from 'three';
  */
 export function createAtmosphere({ renderer, camera, reducedMotion = false } = {}) {
   const group = new THREE.Group();
-  group.name = 'FreeCommerce / atmosphere';
+  group.name = 'Sufferance / atmosphere';
   const time = { value: 0 };
   const projectionScale = { value: 600 };
   const resources = [];

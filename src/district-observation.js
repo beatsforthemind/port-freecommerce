@@ -241,8 +241,8 @@ export function buildObservationDistrict({box, solid, footprint: registerFootpri
     // Arrive beside the compass ring: the planet is ahead, the console to one side.
     spawn:{position:[82,4.55,-9.5],yaw:-Math.PI / 2 + .05},
     landmarks:[
-      {x:94,z:-32,y:2.8,radius:3.1,code:'PFC—029A / OPTICAL ARRAY',title:'A weather report from another scale.',text:['The pale bands are ammonia cloud decks. The darker lanes are gaps into layers below. Nothing about the pattern is permanent.','A storm has crossed the visible hemisphere since the last arrival cycle. At this distance, it looks almost restful.']},
-      {x:49,z:-31,y:0,radius:3.1,code:'PFC—029B / QUIET DECK',title:'Permission to stop.',text:['This gallery was built for waiting without a queue. Seats are public. No purchase, ticket, or explanation is required.','The long ramp rises to the panoramic terrace. The way back remains open.']},
+      {x:94,z:-32,y:2.8,radius:3.1,code:'PSF—029A / OPTICAL ARRAY',title:'A weather report from another scale.',text:['The pale bands are ammonia cloud decks. The darker lanes are gaps into layers below. Nothing about the pattern is permanent.','A storm has crossed the visible hemisphere since the last arrival cycle. At this distance, it looks almost restful.']},
+      {x:49,z:-31,y:0,radius:3.1,code:'PSF—029B / QUIET DECK',title:'Permission to stop.',text:['This gallery was built for waiting without a queue. Seats are public. No purchase, ticket, or explanation is required.','The long ramp rises to the panoramic terrace. The way back remains open.']},
     ],
     routes:[
       [[38,-20],[46,-24],[58,-23],[62,-20],[58,-17],[49,-19],[38,-20]],

@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { sectorAt } from './navigation.js';
-import {createHumanHeadGeometry,createHumanHairGeometry,createHumanTorsoGeometry,createHumanLimbGeometry,HUMAN_PALETTE,HUMAN_PROFILE} from './humanoid.js';
+import {createHumanHeadGeometry,createHumanHairGeometry,createHumanTorsoGeometry,createHumanLimbGeometry,HUMAN_PROFILE} from './humanoid.js';
 import {createJourneyPlanner,sampleJourney} from './population-behavior.js';
 import {applyPopulationTimetable,CROWD_PACE} from './population-timetable.js';
 import {createContactShadows} from './contact-shadows.js';
 import {castsRealShadow} from './lighting.js';
 import {TRAVEL_PACK_PARTS,travelPackPieceColor} from './travel-gear.js';
+import {wardrobeFor} from './data/wardrobe.js';
 
 /**
  * A cross-section of the port: commuters, adapted travelers, readers, traders,
@@ -14,7 +15,7 @@ import {TRAVEL_PACK_PARTS,travelPackPieceColor} from './travel-gear.js';
  */
 export function createPopulation({districtLayouts = [], promenadeRoutes = [], navigation} = {}) {
   const group = new THREE.Group();
-  group.name = 'FreeCommerce / passing lives';
+  group.name = 'Sufferance / passing lives';
   const actors = [];
   const parts = [];
   const batches = new Map();
@@ -40,11 +41,8 @@ export function createPopulation({districtLayouts = [], promenadeRoutes = [], na
     bot: {geometry: new THREE.IcosahedronGeometry(1, 0), material: equipment},
   };
   for (const type of Object.keys(types)) batches.set(type, []);
-  const coats = HUMAN_PALETTE.coats;
-  const faces = HUMAN_PALETTE.skin;
   const boneDirection=new THREE.Vector3(),boneUp=new THREE.Vector3(0,1,0);
   const headMatrix=new THREE.Matrix4();
-  const tone=(hex,factor)=>`#${color.set(hex).multiplyScalar(factor).getHexString()}`;
   const sectorNumbers={concourse:0,observation:1,market:2,docks:3};
   const sectorIndex=(x,z)=>sectorNumbers[sectorAt(x,z)];
   const planner=createJourneyPlanner({navigation});
@@ -115,23 +113,11 @@ export function createPopulation({districtLayouts = [], promenadeRoutes = [], na
     return p;
   }
   function person(a, index) {
-    const coat = coats[index % coats.length];
-    const face = faces[(index * 3) % faces.length];
     const seated=a.pose==='seated';
-    const workwear=(a.homeSector??a.sector)===3||index%8===0;
-    const longCoat=index%4===1&&!seated;
-    // Three cuts besides the crew coverall and the long coat: a trimmed jacket, a vest over a
-    // close undersuit, and a plain tunic.
-    const cut=workwear?'coverall':longCoat?'coat':['jacket','vest','tunic'][index%3];
-    const trim=HUMAN_PALETTE.trim[index%HUMAN_PALETTE.trim.length];
-    const under=HUMAN_PALETTE.under[index%HUMAN_PALETTE.under.length];
-    const signal=HUMAN_PALETTE.signal[index%5===0?1:0];
-    // A coverall is one garment, so its legs take the body's colour a shade down.
-    const trousers=workwear?tone(coat,.84):HUMAN_PALETTE.trousers[index%HUMAN_PALETTE.trousers.length];
-    const sleeve=cut==='vest'?under:coat;
-    const collar=cut==='coverall'?'#2e3537':cut==='vest'?under:cut==='jacket'?trim:tone(coat,.8);
-    const boots=workwear?'#272e30':index%3===1?'#3b3229':'#29353a';
-    const gloved=workwear&&index%2===0;
+    // Which garments, in which colours, is decided in the wardrobe; this builds them.
+    const wear=a.wardrobe=wardrobeFor(index,{seated,docks:(a.homeSector??a.sector)===3});
+    const {cut,workwear,longCoat}=wear;
+    const {coat,skin:face,trim,signal,trousers,sleeve,collar,boots}=wear.colours;
     a.joints=new Float32Array(36);
     a.seatedShift=seated?(a.seatHeight+.075)/(a.scale*a.height)-HUMAN_PROFILE.hipY:0;
     const shift=a.seatedShift;
@@ -165,8 +151,8 @@ export function createPopulation({districtLayouts = [], promenadeRoutes = [], na
       jointPart(a,sleeve,base+9,base+12,.146,.158,seated?-.03:a.pose==='talking'&&side<0?-.025:.008);
       jointPart(a,sleeve,base+12,base+15,.112,.123);
       // A resting hand hangs edge-on to the thigh; a reader's lies flat on the page.
-      endpointPart(a,gloved?tone(coat,.55):face,base+15,base+12,seated?.088:.054,.125,seated?.05:.088,'hand','limb');
-      if(cut==='jacket'||cut==='coat')bandPart(a,cut==='coat'?tone(coat,.8):trim,base+12,base+15,.8,1.03,.124,.135);
+      endpointPart(a,wear.colours.hands,base+15,base+12,seated?.088:.054,.125,seated?.05:.088,'hand','limb');
+      if(cut==='jacket'||cut==='coat')bandPart(a,wear.colours.cuffs,base+12,base+15,.8,1.03,.124,.135);
       if(workwear) {
         // Station issue: a signal band on each upper arm and taller boots.
         bandPart(a,signal,base+9,base+12,.3,.46,.158,.17);
@@ -180,12 +166,12 @@ export function createPopulation({districtLayouts = [], promenadeRoutes = [], na
       }
     }
     // A utility belt reads from what hangs on it: a buckle plate and a pouch on each hip.
-    if(workwear) {
+    if(wear.belt) {
       part(a,'gear','#3d4648',0,1.0+shift,.121,.045,.032,.024,0,0,0,'',true);
       for(const side of [-1,1])part(a,'gear','#3d4648',side*.185*breadth,.985+shift,-.01,.05,.085,.1,0,0,0,'',true);
     }
     if(seated)part(a,'gear','#7f8b81',0,1.08+shift,.415,.37,.027,.265,-.13);
-    else if(index%3===0||index%4===2) {
+    else if(wear.pack) {
       travelPacks++;
       for(const piece of TRAVEL_PACK_PARTS){
         const type=piece.type==='box'?'gear':piece.type==='limb'?'robe':'torso';
@@ -195,26 +181,25 @@ export function createPopulation({districtLayouts = [], promenadeRoutes = [], na
     }
     // A few practical credentials, rather than glowing chest LEDs and identical
     // staring eyes, establish role without caricature.
-    if(workwear)part(a,'light','#b5c6aa',.07,1.462+shift,lean*.5+.086,.022,.016,.012,0,0,0,'',true);
-    if(index%4===0)part(a,'light','#aaa891',-.085,1.29+shift,seated?.146:.139,.036,.053,.009,seated?.06:0,0,0,'',true);
+    if(wear.badges.collar)part(a,'light','#b5c6aa',.07,1.462+shift,lean*.5+.086,.022,.016,.012,0,0,0,'',true);
+    if(wear.badges.chest)part(a,'light','#aaa891',-.085,1.29+shift,seated?.146:.139,.036,.053,.009,seated?.06:0,0,0,'',true);
 
     // Hair in its own colours, cropped or fuller, sometimes tied back or worn long.
     const [hx,hy,hz]=HUMAN_PROFILE.headScale;
-    const hair=HUMAN_PALETTE.hair[(index*5+(index>>3))%HUMAN_PALETTE.hair.length];
-    const helmet=workwear&&index%2===0;
+    const helmet=wear.helmet;
     if(helmet) {
       // Deck crew wear a hard cranial with ear cups, and goggles pushed up on the brow.
-      headPiece(a,'cap',index%4===0?'#4f5a5c':HUMAN_PALETTE.signal[0],0,.008,0,hx*1.15,hy*1.1,hz*1.15);
+      headPiece(a,'cap',helmet.colour,0,.008,0,hx*1.15,hy*1.1,hz*1.15);
       for(const side of [-1,1])headPiece(a,'gear','#2a3133',side*.097,-.012,-.008,.03,.07,.07,0,true);
       headPiece(a,'gear','#1b2224',0,.074,.1,.14,.03,.026,-.3,true);
     } else {
-      const full=index%3===1;
+      const {colour:hair,full}=wear.hair;
       headPiece(a,'cap',hair,0,full?.004:0,0,hx*(full?1.05:1),hy*(full?1.07:1),hz*(full?1.07:1));
-      if(index%5===1)headPiece(a,'limb',hair,0,-.075,-.078,.15,.17,.075,.12);
-      else if(index%6===3)headPiece(a,'bot',hair,0,.062,-.118,.043,.043,.043);
+      if(wear.hair.long)headPiece(a,'limb',hair,0,-.075,-.078,.15,.17,.075,.12);
+      else if(wear.hair.tied)headPiece(a,'bot',hair,0,.062,-.118,.043,.043,.043);
     }
     // A comms earpiece on a few. Nobody wears anything across the eyes: a dark bar there reads as a mask.
-    if(!helmet&&index%7===3) {
+    if(wear.earpiece) {
       headPiece(a,'gear','#2a3133',.088,-.005,.004,.016,.05,.04,0,true);
       headPiece(a,'light','#b5c6aa',.097,-.005,.012,.006,.012,.012,0,true);
     }
@@ -712,6 +697,8 @@ export function createPopulation({districtLayouts = [], promenadeRoutes = [], na
     get visibleActors(){return visibleActors;}, get submittedTriangles(){return submittedTriangles;}, get detailedActors(){return detailedActors;}});
   group.userData.population = stats;
   return {group,update,stats,obstructs,
+    // What each human resident wears, by the same id as the behaviour snapshot. Service units wear nothing.
+    get wardrobes(){return actors.filter(a=>a.wardrobe).map(a=>({id:a.id,wardrobe:a.wardrobe}));},
     get behaviorSnapshot(){return actors.map(a=>({id:a.id,journeyId:a.journey?.id||null,role:a.role||(a.pose==='seated'?'reader':a.pose==='talking'?'conversation partner':'local visitor'),state:a.state||a.pose||'standing',intent:a.intent||(a.pose==='seated'?'Reading while waiting':a.pose==='talking'?'Talking with a companion':'Looking over the nearby display'),x:a.x,z:a.z,floor:a.floor||0,yaw:a.yaw,speed:a.journey?a.speed*CROWD_PACE*a.hold:0,cruiseSpeed:(a.journey?.speed||0)*CROWD_PACE,gait:a.gait||0,walkWeight:a.walkWeight||0,travelDistance:a.travelDistance||0,cycleDuration:a.journey?.duration||0,localTime:a.localTime||0,goal:a.goal?{x:a.goal.point[0],z:a.goal.point[1],intent:a.goal.intent,facing:a.goal.facing}:null}));},
     get behaviorPlans(){return journeys.map(p=>structuredClone(p));},
     dispose(){if(disposed)return;disposed=true;contact.dispose();for(const type of renderTypes){type.mesh.dispose();type.geometry.dispose();}for(const material of [cloth,skin,equipment,headwear,lights])material.dispose();group.clear();}};

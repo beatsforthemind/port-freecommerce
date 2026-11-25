@@ -36,7 +36,7 @@ export function prefetchImportedModels() {
  */
 export async function createImportedModels({renderer, camera, floorHeight = () => 0, loadTimeoutMs = 8000, prefetched = null} = {}) {
   const group = new THREE.Group();
-  group.name = 'Port FreeCommerce / Poly Pizza models';
+  group.name = 'Port Sufferance / Poly Pizza models';
   const colliders = [];
   const geometries = new Set();
   const materials = new Set();

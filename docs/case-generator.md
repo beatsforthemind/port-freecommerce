@@ -1,0 +1,208 @@
+# The case generator
+
+The station is becoming a detective game. The player is an Examiner, a freelance fact-finder licensed by the Contracts & Claims office on Deck 01. The port has no police, so a crime exists only as a claim. The player investigates one claim and files a Finding.
+
+This pass builds the part of that game that has no picture: the generator that invents a case, the solver it plans with, a separate checker that decides whether the case is fair, the rules for playing it, and the text. It lives in `src/case/` and is pure logic. Nothing in it draws, reads the page, keeps time or rolls its own dice. Nothing in the running app uses it yet.
+
+## What was built
+
+| File | Purpose |
+| --- | --- |
+| `scripts/bake-station.mjs` | Builds the real station in Node and writes the manifest; `--check` fails if the station has drifted from it |
+| `src/data/station-manifest.json` | 81 places, walking seconds between every pair, 116 figures with what each wears, 4 service units, and the station's name |
+| `src/case/generate.js` | The generator: seed, manifest and level in, one case out |
+| `src/case/solve.js` | The solver the generator plans with: forward reasoning by the rules the player is told |
+| `src/case/check.js` | The checker: a second implementation that lists every possible world |
+| `src/case/state.js` | The state of a case in play and the reducer that changes it |
+| `src/case/evaluate.js` | Judges a Finding: it holds, or it fails on a number of points |
+| `src/case/text.js` | The wording of records, as text segments |
+| `src/case/serialize.js` | Saves (ids only) and loads (the case is generated again from its seed) |
+| `src/case/rng.js` | Seeded whole-number chance, one named stream per stage |
+| `src/case/station.js`, `view.js`, `index.js` | The manifest indexed; the player's view of a case; the public surface |
+| `src/case/data/frames.js`, `names.js`, `phrases.js` | Crime types, difficulty levels, trust rules, names and phrase banks, all as data |
+| `scripts/verify-cases.mjs`, `scripts/case-audit.mjs` | Generates n cases per level and runs every check |
+| `test/*.test.mjs` | 39 tests for `node --test` |
+
+Run `npm test` for the tests and `npm run check:cases` for the bulk check. `npm run build` is unchanged.
+
+## The model
+
+**Three identities.** Every person has a body (what is seen), a pass (what machines record) and a name (what papers hold). Each source of evidence sees one layer. Solving a case means finding the body, the pass and the name of one person.
+
+| Record | Layer | How exact | Where it is found | What it says |
+| --- | --- | --- | --- | --- |
+| `ping` | pass | exact minute | a reader at a terminal or gate | this pass was read here |
+| `sale` | pass | exact minute | a till | this pass paid for this here |
+| `served` | body | a span, part of a wardrobe | the keeper, asked about a sale | what the customer looked like |
+| `seen` | body | a span, part of a wardrobe | a keeper | one of the parties was here |
+| `unit` | body | exact minute, part of a wardrobe | a service unit's log | one party in view |
+| `glimpse` | body | exact minute, part of a wardrobe | the scene | the figure doing the act |
+| `duty` | name | a whole span | a post's own sheet | this name held the post throughout |
+| `booking` | name and pass | | an office | this name travels on this pass |
+| `access` | name, and again by pass | | an office, a terminal | who held the key, tool or code |
+| `tie` | name, and again by pass | custody rows carry a place and minute | an office, a terminal | custody of a parcel, or an open dealing |
+| `mark` | | | the scene | how it was done (two records) |
+| `said` | body | | a party | where they say they were |
+| `told` | body | a span, part of a wardrobe | a party | someone else they saw |
+| `absent` | body | a span | a keeper, asked about an account | nobody like that came here |
+| `watch` | pass and body | | a reader (later phase) | a pass printed while this figure stood there |
+
+**Joins.** A `booking` ties a name to a pass. A till ties a pass to a body when a keeper's account covers the minute of a sale. The two registers of a case are each kept twice, by name on paper and by pass at a reader, and list the same people; where their rows share a tag or file number, that is a join too. Two identities recorded too far apart at one moment are not the same person. The third join, a pass watched printing at a reader while a figure stands there, is declared in `JOINS` and in the generator, the solver and the checker, and is off unless `reader: true` is passed.
+
+**The present is never rewritten.** The crime happened last shift and its movements are invented on the baked place graph. Each party is one of the 96 residents and commuters who walk the station today, so every description in evidence is true of a figure the player can go and look at. Keepers testify only where the manifest says a place is `staffed`: today 16 promenade shops and the four Exchange stalls. Nobody is described by skin tone.
+
+**Crime types are data** (`data/frames.js`). Two frames ship.
+
+| | Theft | Killing |
+| --- | --- | --- |
+| Scene | a locker bank, a stall, or a shop | a public walk or a gate approach |
+| When | premises with posted hours are robbed after they close | any hour of the working day |
+| Slot 4, `how` | method: override key, seal cutter, latch shim, day code, substituted tag | means: vent cycle, sleep patches, coolant bleed, bridged panel, freight hook |
+| Slot 5, `tie` | where the item is now: the custody desk that took a parcel of its class | motive: the open dealing between the culprit and the deceased |
+| The figure to hide | none | the victim, a figure taken out of today's crowd (`hide`) |
+
+The tone is administrative: certificates, logs and registers. Nothing is described beyond a cause on a medical desk certificate.
+
+**The Finding** is five cards: body, pass, name, `how` and `tie`. It is filled only from cards the player has collected. It is judged whole, and the verdict is a count of failed points that never says which. A case allows three filings. Nothing is timed, nothing expires, statements can be asked for again, and a failed filing closes nothing.
+
+## The rules the player is told
+
+A solver may use these and nothing else. The first five are the design's. The last two, and one rule per frame, were added because deduction is not sound without them; see "Where this departs from the brief".
+
+1. Records and traces are true, but narrow: each shows one thing at one place.
+2. Bystanders and keepers are honest, but vague about the time and about what they saw.
+3. What a party says about themselves proves nothing.
+4. What a party says about someone else holds, unless the speaker is the one who did it.
+5. One person did it, alone.
+6. A pass reads only in its holder's hand. Every person has one body, one pass and one name.
+7. Every extract in a docket concerns the listed parties and nobody else.
+
+Theft: nothing leaves the port between shifts, and goods not carried are held on record. After the act the item went into custody under the taker's own pass and name. Killing: the office accepts as motive only an open dealing on record between a party and the deceased, and every such dealing is on the schedule.
+
+The docket names the parties three times, as three unlinked lists in three different orders: names, passes, and the figures who may be approached.
+
+## How a case is made
+
+A case is built proof first. Each stage draws from its own stream of chance, so a change to the wording cannot change who did it; a test adds a phrase to every bank and confirms the facts do not move.
+
+1. **Setting.** The frame, the scene, the hour, how it was done, and the span the claim allows.
+2. **Stops.** The places this case uses: counters with keepers, tills without, readers, and public places to wait.
+3. **Cast.** One figure is drawn to be guilty and the others are cast around what the scene glimpse will show, so that it rules out some innocents and not others.
+4. **Plan.** For each innocent, two independent ways out, from: does not match the glimpse, is not on the access register, is not on the tie register, pass records, body sightings, a signed duty sheet. On standard and hard, one innocent has an errand to hide and lies about it.
+5. **Time.** Everyone's movements, laid out around the plan on the baked walking times. Alibi stays are placed first and the minutes that need a record are worked out from the walking times, so the timeline is built to fit and never drawn and thrown away.
+6. **Pool.** Every record the truth supports.
+7. **Reveal.** The planned records are shown, then the solver is run with each record removed in turn and more are added until the answer is proved every time. Harder levels then withdraw what the proof can spare and blur what witnesses noticed, keeping that property. Last, true records that prove nothing new are dealt so that the amount of paperwork does not point at anyone.
+8. **Words.** The text of each record.
+
+Then the checker runs. If it refuses the case, the attempt is thrown away and the next one is drawn, up to 12.
+
+## The checker
+
+`check.js` imports nothing. It is given the player's view of a case (no truth) and the manifest, and it works the other way round from the solver. It lists every possible world: every way of pairing the names, passes and bodies, every party who might have done it, every `how` and `tie` card, every minute the act might have started. A world survives if no record contradicts it under the rules above. A case ships only if
+
+- exactly one Finding survives;
+- the same one survives when any single record outside the docket is taken away;
+- every record can be reached from the docket through what each one needs first;
+- the five cards of that Finding can be collected; and
+- every party caught in a lie, other than the culprit, is placed elsewhere by a record and is ruled out with every party's word set aside.
+
+The solver is sound but not complete, and the checker is complete within its limits. If it meets more than 6,000 pairings, or runs out of patience placing sightings, it keeps the world, which can only fail a case.
+
+## Interfaces
+
+```js
+import { generateCase, playerView, check, initialState, reduce, availableAt, availableTopics, evaluate, save, load, plain, stationOf } from './case/index.js';
+import manifest from './data/station-manifest.json';
+
+const made = generateCase(seed, manifest, { level: 'standard' });   // also: frame, reader, attempts, check, trace
+let state = initialState(made);                                      // the docket is already in hand
+
+availableAt(made, state, placeId);                // ids of records that can be found at a place now
+availableTopics(made, state, figureId);           // [{ id, kind, about, items, asked }] for a party or a keeper
+({ state, events } = reduce(made, state, { type: 'discover', item }));
+({ state, events } = reduce(made, state, { type: 'ask', person, topic }));
+({ state, events } = reduce(made, state, { type: 'link', a, b }));   // and 'unlink': the player's own notes
+({ state, events } = reduce(made, state, { type: 'file', finding: { body, pass, name, how, tie } }));
+evaluate(made, state, finding);                   // { holds, failed }
+save(made, state);                                // { v, seed, level, options, found, asked, links, filings }
+load(saved, manifest);                            // { made, state }
+plain(made, stationOf(manifest), item.text);      // segments to a string
+```
+
+A case is plain data. It names places and figures by id and holds no coordinates and no markup. `made.items` are the records: `{ id, kind, brief, src, at, who, needs, cards, f, text }`. `text` is a list of strings and small references (`{place}`, `{time}`, `{pass}`, `{name}`, `{body}`, `{look}`, `{card}`) for the game to draw as it likes. `made.truth` and `made.meta` are for the evaluator and for auditing; `playerView` removes them. Events are `found`, `card`, `answered`, `linked`, `unlinked`, `verdict` and `rejected`. A rejected action changes nothing and uses up nothing.
+
+## Measured results
+
+`node scripts/verify-cases.mjs 2000` on an Apple M1 Pro, Node 25. Every case is generated twice, checked by the checker from the player's view, proved again by the solver, audited against its own truth and the manifest (places, hours, staff, wardrobes, walking times), linted for unfilled slots, and saved and restored.
+
+| | Easy | Standard | Hard |
+| --- | ---: | ---: | ---: |
+| Parties, innocent liars | 4, 0 | 5, 1 | 6, 1 |
+| Cases generated | 2000 of 2000 | 2000 of 2000 | 2000 of 2000 |
+| Attempts per case, mean and worst | 1.00, 1 | 1.00, 2 | 1.01, 2 |
+| Attempts thrown away, and why | none | 2 fragile | 13 fragile |
+| Generation time, mean | 1.4 ms | 8.3 ms | 22.9 ms |
+| Generation time, median | 1.4 ms | 7.8 ms | 19.3 ms |
+| Generation time, 99th percentile | 2.4 ms | 17.4 ms | 75.4 ms |
+| Generation time, worst | 12.1 ms | 36.1 ms | 149.6 ms |
+| Of which the checker, mean | 0.5 ms | 1.1 ms | 4.4 ms |
+| Same bytes on a second run | 2000 | 2000 | 2000 |
+| Passed by the checker, and its Finding is the truth | 2000 | 2000 | 2000 |
+| Proved by the solver | 2000 | 2000 | 2000 |
+| True to its own truth and to the manifest | 2000 | 2000 | 2000 |
+| Wording clean | 2000 | 2000 | 2000 |
+| Lies caught; innocent liar placed and cleared | 2000 | 2000 | 2000 |
+| Save restores | 2000 | 2000 | 2000 |
+| Walking round of every place with a record | 4.1 min | 4.2 min | 4.3 min |
+| Records per case, at how many places | 36.1 at 11.5 | 43.0 at 12.1 | 50.8 at 12.3 |
+| Records withdrawn, descriptions blurred | 0.0, 0.0 | 5.5, 0.3 | 8.5, 0.7 |
+| Descriptions per case; fitting more than one party | 9.4; 1.6 | 13.3; 3.8 | 17.7; 6.4 |
+| Thefts, killings | 1040, 960 | 988, 1012 | 1018, 982 |
+| Deduction shapes; share of the commonest | 219; 2.1% | 723; 0.7% | 1102; 0.5% |
+| Chi-square of the culprit's place in the body, pass and name lists (limit) | 7.4, 0.4, 2.9 (16.27) | 3.1, 2.4, 3.6 (18.47) | 9.2, 1.1, 2.3 (20.52) |
+| Culprit has uniquely the most, the least paperwork (even odds; limit) | 8.3%, 26.9% (25.0%; 37.5%) | 7.3%, 20.6% (20.0%; 30.0%) | 5.8%, 16.9% (16.7%; 25.0%) |
+
+Every hard check passed for every case at every level. In counts, a bare number is out of the cases generated.
+
+**Tests.** `npm test`: 39 tests pass in about three seconds. They cover determinism, the checker on good cases and on seven kinds of deliberately broken case, the reducer and evaluator including a whole case played from the docket to a Finding that holds, saving, the manifest, and purity. The purity test reads code, not prose: it fails on an import from outside `src/case/` and `src/data/`, on member access to the page or its window object, on `Math.random`, and on the clock, and it passes shop descriptions that merely contain those words. A second test takes `Math.random` and the clock away and generates anyway.
+
+**Size.** `src/case/` is 14 files, 109.0 kB as written and 34.2 kB gzipped without minifying. Bundled and minified it is 55.1 kB, 22.2 kB gzipped. The manifest is 55.3 kB, 10.7 kB gzipped, and is data the game loads beside it.
+
+## Is each slot of the Finding provably unique?
+
+- **Body, pass, name: yes.** The checker pairs every name with every pass and body and keeps what the records allow. One triple is left, and it is left again with any one record removed.
+- **`how` (method or means): yes, but it is stated and not deduced.** Two scene records each say what was done, and each maps to one entry of the frame's table. The slot can still be got wrong: the claimant's own belief is wrong about half the time, and at standard and hard there is a register for something that was not used. It also does work elsewhere, because the right register rules people out.
+- **`tie` for a theft (where the item is now): yes, under the port's rule.** The custody registers are complete and kept twice. The culprit has one row, after the act, and the checker rejects a row that was written before the goods could have reached the desk. What the record proves is that the culprit left a parcel of the right class there. That the parcel is the item rests on the stated rule that goods not carried are held on record.
+- **`tie` for a killing (motive): unique only by convention.** Each party has at most one open dealing with the deceased, and the motive is defined as the culprit's. No evidence shows that the dealing is why the act was done, and none could. The slot tests whether the player has joined the culprit's name or pass correctly; it is not a proof of motive. If the game wants motive to be evidence, it needs a new kind of record, which this pass does not invent.
+
+## Where this departs from the brief
+
+- **Two rules and a frame rule were added to the five trust rules.** Without "a pass reads only in its holder's hand", a pass record proves nothing about a person. Without "every extract concerns the listed parties", a keeper's "someone in a long coat" could be anyone on the station. Without the frame rules, the fifth slot has no defined answer. All are told to the player (`TRUST_RULES`, `FRAMES[id].rule`).
+- **The parties are a closed set in all three layers,** given by the docket. This is what makes "exactly one Finding" checkable.
+- **The wardrobe is read, not derived.** The bake takes each figure's wardrobe record from the builder that drew it (`population.wardrobes`, `districts.commuterWardrobes`, `station.keepers`, the market's `stallkeepers`), which all draw from `src/data/wardrobe.js`. One function in the bake turns that record into the six words a witness may use.
+- **The purity test checks code references,** as corrected during the build, because the shop catalogues in `src/data/` are prose.
+- **Three things the station does not publish are declared in the bake:** the positions of the Arrivals and Observation terminals, the trade of each Exchange stall, and the name of the claims office. Promenade shops and stalls have no posted hours in the station, so their `hours` are `null` and they never close; only Deck 01 hours are real.
+- **The culprit lies at every level.** "No lies on easy" is built as no innocent liar. On easy, then, the one party whose account a keeper denies is always the culprit. The proof does not use that, but a player may.
+- **A killing always hides a figure.** The victim is always drawn from today's crowd.
+- **The checker runs inside `generateCase`,** so its time is part of the generation time above. `check: false` skips it.
+- **Extra files:** `station.js`, `view.js`, three data tables, and `scripts/case-audit.mjs`, which the verify script and the tests share.
+
+## What the game layer must provide
+
+- **Places by id.** The manifest has no coordinates. The game needs its own table from place id to position; the ids are the shops' own ids, the stallkeepers' ids, `terminal-<sector>`, and slugs of the notice codes.
+- **Figures by id.** Parties are `resident-N` and `commuter-N`; keepers are `keeper-<place id>` (`made.staff`). The app now exports the same figures from `src/main.js`. The game must let the player approach the parties and the keepers, and hide `made.hide` while a killing is open.
+- **A way to read each source:** records at a place (`availableAt`), topics for a person (`availableTopics`), a notebook for links, and a filing form of five slots filled from cards.
+- **The rules, shown to the player:** `TRUST_RULES`, the frame's rule, and the walking minutes between places, which the alibis are built on.
+- **Storage** for what `save` returns, and the seed.
+- **The station's name** is one field of the manifest, read from the page title when the station is baked. The app has not been renamed yet, so the manifest still carries the old name. After the rename, run `node scripts/bake-station.mjs`; nothing in `src/case/` needs to change, and a test confirms that under another name no case mentions the old one.
+
+## What is left
+
+- **Nobody has played a case.** That easy is easier than hard follows from how they are built (parties, lies, vague witnesses, records withdrawn), not from watching anyone solve one. The record counts above are higher than the prototype's, because three layers need joins as well as alibis, and may be too many to read comfortably.
+- **Nothing has run in a browser.** The size above was measured with the bundler already in `node_modules`.
+- **The reader join is only lightly tested:** ten seeds, all passed by the checker.
+- **Paperwork is not perfectly even.** The culprit has uniquely the most records less often than even odds. That is inside the limit the verify script enforces, and a player cannot use it to do better than chance by half, but it is not flat.
+- **A party's word about another is rarely what settles a case.** The rule is implemented in both the solver and the checker, and such statements appear in most cases, but the plan never depends on one.
+- **The graph of what each record needs is shallow:** a keeper is asked about a sale or an account already in hand, and a party speaks of others after accounting for themselves. Nothing is more than two steps from the docket.
+- **The lifts and the four independent traders in the hall are not places.** Lifts and escalators are timed links between places.
+- **The station manifest must be baked again whenever floors, shops, staff or wardrobes change.** `node scripts/bake-station.mjs --check` fails when it is stale; it is not yet part of the build.

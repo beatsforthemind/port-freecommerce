@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {createHumanHeadGeometry,createHumanHairGeometry,createHumanTorsoGeometry,createHumanLimbGeometry,HUMAN_PALETTE,HUMAN_PROFILE} from './humanoid.js';
+import {createHumanHeadGeometry,createHumanHairGeometry,createHumanTorsoGeometry,createHumanLimbGeometry,HUMAN_PROFILE} from './humanoid.js';
+import {keeperWardrobe} from './data/wardrobe.js';
 
 /** Quiet working poses: sixteen people share one immutable, vertex-colored draw. */
 export function buildPromenadeKeepers({group,anchors=[],height=7.625}) {
@@ -46,25 +47,26 @@ export function buildPromenadeKeepers({group,anchors=[],height=7.625}) {
 
   selected.forEach((anchor,index)=>{
     const scale=.97+(index%5)*.015,x=anchor.side*29.25,y=(anchor.y??height)+.13;
-    const coat=HUMAN_PALETTE.coats[(index*3+1)%HUMAN_PALETTE.coats.length],skin=HUMAN_PALETTE.skin[(index*3)%HUMAN_PALETTE.skin.length],trousers=HUMAN_PALETTE.trousers[index%4];
     const pose=anchor.type==='food'?'serving':anchor.type==='repair'?'adjusting':anchor.type==='tailoring'?'folding':'reading';
+    // Which garments, in which colours, is decided in the wardrobe.
+    const wear=keeperWardrobe(index,{pose}),{coat,skin,trousers}=wear.colours;
     poseCounts[pose]=(poseCounts[pose]||0)+1;
     actor.position.set(x,y,anchor.z);actor.rotation.set(0,anchor.face??-anchor.side*Math.PI/2,0);actor.scale.setScalar(scale);actor.updateMatrix();
     append('torso',coat,[0,HUMAN_PROFILE.torsoY,.025],[...HUMAN_PROFILE.torsoScale],[.055,0,0]);
-    const nod=[pose==='reading'?.16:.07,(index%3-1)*.10,0],fuller=index%3===1?1.06:1;
+    const nod=[pose==='reading'?.16:.07,(index%3-1)*.10,0],fuller=wear.hair.full?1.06:1;
     append('head',skin,[0,HUMAN_PROFILE.headY,.045],[...HUMAN_PROFILE.headScale],nod);
-    append('cap',HUMAN_PALETTE.hair[(index*3+1)%HUMAN_PALETTE.hair.length],[0,HUMAN_PROFILE.headY,.045],HUMAN_PROFILE.headScale.map(value=>value*fuller),nod);
+    append('cap',wear.hair.colour,[0,HUMAN_PROFILE.headY,.045],HUMAN_PROFILE.headScale.map(value=>value*fuller),nod);
     // Neck, a stand collar and rounded hips; servers and tailors wear an apron hung clear of the chest.
     append('limb',skin,[0,1.492,.03],[.112,.125,.115]);
-    append('limb',HUMAN_PALETTE.trim[index%4],[0,1.456,.03],[.152,.06,.148]);
+    append('limb',wear.colours.collar,[0,1.456,.03],[.152,.06,.148]);
     append('limb',trousers,[0,.886,0],[.33,.12,.22]);
-    if(pose==='serving'||pose==='folding')append('box','#b1a58c',[0,.97,.162],[.26,.43,.02]);
+    if(wear.apron)append('box',wear.apron,[0,.97,.162],[.26,.43,.02]);
     for(const sign of[-1,1]){
       const hip=[sign*.105,.88,0],knee=[sign*.112,.51,sign*.015],ankle=[sign*.12,.15,.018];
       bone(trousers,hip,knee,.17,.185);bone(trousers,knee,ankle,.133,.145);
       // A boot: a sole on the deck and a rounded upper, taller at the heel than at the toe.
       append('box','#1d2325',[sign*.12,.014,.075],[.13,.028,.28]);
-      append('limb','#29353a',[sign*.12,.09,.071],[.122,.26,.14],[-Math.PI/2,0,0]);
+      append('limb',wear.colours.boots,[sign*.12,.09,.071],[.122,.26,.14],[-Math.PI/2,0,0]);
     }
     const wrists=pose==='reading'?[[-.16,1.25,.37],[.16,1.25,.37]]:pose==='adjusting'?[[-.16,1.20,.43],[.13,1.29,.42]]:pose==='folding'?[[-.20,1.20,.43],[.20,1.20,.43]]:[[-.17,1.22,.44],[.17,1.24,.48]];
     for(let side=0;side<2;side++){
@@ -80,7 +82,7 @@ export function buildPromenadeKeepers({group,anchors=[],height=7.625}) {
       append('box','#425954',[-.16,1.17,.43],[.19,.055,.16]);
     }else if(pose==='folding')append('box','#8a8071',[0,1.17,.455],[.43,.035,.22],[-.09,0,0]);
     else append('box','#b4b09a',[0,1.195,.48],[.37,.028,.22]);
-    placements.push({id:anchor.id,side:anchor.side,x,y,z:anchor.z,height:HUMAN_PROFILE.height*scale,pose});
+    placements.push({id:anchor.id,side:anchor.side,x,y,z:anchor.z,height:HUMAN_PROFILE.height*scale,pose,wardrobe:wear});
   });
 
   const geometry=mergeGeometries(pieces);pieces.forEach(piece=>piece.dispose());Object.values(sources).forEach(source=>source.dispose());

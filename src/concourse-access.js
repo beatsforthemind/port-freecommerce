@@ -76,7 +76,7 @@ export function buildConcourseAccess({group, box, beam, text, materials,collider
   const escalators=buildEscalatorAccess({box,beam,materials,colliders});
   surfaces.push(...escalators.surfaces);
   return {surfaces,journeySurfaces,titleCardHidden:[arrivalsFascia],landmarks:[
-    {x:24,z:45,y:h,radius:3.5,title:'A city between departures.',code:'PFC / PUBLIC PROMENADE',hint:'Look out over the concourse',text:['The public promenade joins both sides of the interchange. Follow the long amber ramps near Arrivals to return to the passenger deck.','From here, every queue becomes a small moving constellation. The station processes a million journeys. It keeps very few of their names.']},
+    {x:24,z:45,y:h,radius:3.5,title:'A city between departures.',code:'PSF / PUBLIC PROMENADE',hint:'Look out over the concourse',text:['The public promenade joins both sides of the interchange. Follow the long amber ramps near Arrivals to return to the passenger deck.','From here, every queue becomes a small moving constellation. The station processes a million journeys. It keeps very few of their names.']},
     ...upper.landmarks,
     ...escalators.landmarks,
   ],routes:[[[ -24,48],[-24,-100],[24,-100],[24,48]]],stats:{levels:4,ramps:2,bridges:4,publicLifts:2,expressOverlooks:2,escalators:ESCALATORS.length}};
@@ -153,7 +153,7 @@ function buildEscalatorAccess({box,beam,materials:m,colliders}) {
     if(outer<21.2)guard(side*(outer+21.2)/2,topZ,21.2-outer,.10);
     arrow(x,.035,bottomZ+2.2,flight.direction);
     arrow(x,height+.035,topZ-2.1,flight.direction);
-    landmarks.push({x:x-side*2.2,z:bottomZ+2,y:0,radius:2.3,code:'PFC / PUBLIC ESCALATORS',title:`${flight.name}.`,hint:'Read the escalator notice',text:[`This ${flight.direction>0?'ascending':'descending'} flight links the passenger deck with the public promenade. Amber arrows mark the direction of travel; the paired flight on the opposite side runs the other way.`,`Step onto the moving treads and keep looking around. The long Arrivals flights leave room below for the port's small freight service. Lantern lifts and the original amber ramps remain available.`]});
+    landmarks.push({x:x-side*2.2,z:bottomZ+2,y:0,radius:2.3,code:'PSF / PUBLIC ESCALATORS',title:`${flight.name}.`,hint:'Read the escalator notice',text:[`This ${flight.direction>0?'ascending':'descending'} flight links the passenger deck with the public promenade. Amber arrows mark the direction of travel; the paired flight on the opposite side runs the other way.`,`Step onto the moving treads and keep looking around. The long Arrivals flights leave room below for the port's small freight service. Lantern lifts and the original amber ramps remain available.`]});
   }
   return{surfaces,landmarks};
 }

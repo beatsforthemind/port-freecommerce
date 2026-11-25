@@ -1,6 +1,6 @@
-# Port FreeCommerce
+# Port Sufferance
 
-A vast, explorable first-person space station built with [Three.js](https://threejs.org/). An original, unofficial fan interpretation inspired by the commercial stations of Martha Wells’s *The Murderbot Diaries*. Architecture, signs, planets, crowds, and sound are procedural. Selected CC0 foreground models by Quaternius are packaged with the project; the four GLBs total about 482 KiB and need no third-party runtime requests.
+A vast, explorable first-person space station built with [Three.js](https://threejs.org/). An original setting, first inspired by the commercial stations of Martha Wells’s *The Murderbot Diaries*. Architecture, signs, planets, crowds, and sound are procedural. Selected CC0 foreground models by Quaternius are packaged with the project; the four GLBs total about 482 KiB and need no third-party runtime requests.
 
 ## Run locally
 
@@ -56,7 +56,15 @@ Travelers follow each area's real routes; readers sit on both observation levels
 
 | File | Purpose |
 | --- | --- |
-| `src/main.js` | Renderer, frame loop, interface, sectors, transit, interaction |
+| `src/main.js` | Renderer, frame loop, sectors and transit; exports the shell, interactions and a `world` record for layers built on the station |
+| `src/app/shell.js` | Visit mode, dialogs, toast line and keyboard shortcuts |
+| `src/app/interactions.js` | What **E** or the touch button can reach: listed entries, and providers such as the lifts |
+| `src/app/terminals.js` | The four public terminals: notices, bodies, markers and the reading dialog |
+| `src/app/storage.js` | Guarded browser storage for saved settings |
+| `src/data/deck-shops.js`, `src/data/promenade-shops.js` | The shop catalogues as plain data, with no rendering code |
+| `src/data/wardrobe.js` | What every figure wears, as colours for the renderer and as words |
+| `src/data/station-manifest.json` | Places, walking times and figures, baked from the real station by `scripts/bake-station.mjs` |
+| `src/case/` | The case generator for the coming detective game: generator, solver, independent checker, play state, Finding evaluator and text. Pure logic, not yet used by the running app |
 | `src/lighting.js` | Light rig, the concourse shadow map, per-sector reflection probes, detail tiers |
 | `src/render-governor.js` | Adaptive pixel ratio that holds the frame budget, then sheds lighting detail |
 | `src/glow.js` | Fixture halos, lit-panel surrounds, and floor light pools in two instanced draws |
@@ -136,6 +144,12 @@ The depth-fighting pass removes the flicker where two surfaces were drawn in the
 The wardrobe pass makes the 116 human figures look like people who live on a station. Bodies and limbs are rounded instead of folded card; heads have a brow, a nose, ears and a jaw; hair is a separate cut shape in its own colours. Crew wear one-colour coveralls with seal collars, signal armbands, tall boots and deck helmets, and travellers wear long coats, trimmed jackets, vests over undersuits, or tunics. Faces stay featureless on purpose: no eyes, no mouth, and nothing across the eyes. Skeletons, routes and timetables are unchanged, and frame time on the test machine did not move. See [residents: rounded figures and a station wardrobe](docs/station-wardrobe.md) for the design choices and measured costs.
 
 The shopfront pass makes the station's businesses read as shops. Deck 01's flat picture windows are now 22 named businesses: provisions, noodle and tea bars, outfitters, chandlers, offices, bookshops, lockers, a pharmacy and a greenhouse. Each has a signed fascia, a door, a price board and a glazed display case about a metre deep, with real shelves and stock. The 32 promenade shops and the Exchange stalls are refitted in plain painted finishes in their own colours, with lit back walls and stocked shelves, where every counter used to be stencilled hull plate. Floors, colliders and routes are unchanged. See [shops and trading areas](docs/shopfronts.md) for the directory, the measured costs, and what is left.
+
+The seams pass changes nothing a visitor can see or do. `src/main.js` hands the visit mode, dialogs, toast line, shortcuts, interactable things, terminals and saved settings to four modules under `src/app/`, and exports them with a `world` record of who stands where and what they wear. The shop catalogues and every figure's wardrobe are now plain data under `src/data/`, readable by code that never draws anything. A scripted walkthrough compared the previous build with this one: 68 recorded steps, the 207 meshes in each of 12 views, and 12 screenshots. Every mesh matched in geometry, instance transforms and colours. The screenshots differed by at most two levels in 255, and one draw-call sample differed, both of which also happen between two runs of the previous build. Real pointer lock and a full lift ride were not covered by the walkthrough.
+
+The case generator pass builds the part of the coming detective game that has no picture. The player will be an Examiner licensed by Contracts & Claims on Deck 01. Every person on the port has a body that is seen, a pass that machines record and a name that papers hold; solving a claim means joining all three for one person and filing a Finding. `src/case/` invents a theft or a killing from a seed, on a manifest of 81 places and 116 figures baked from the real station. It ships a case only when a separate checker, reading only what the player can read, finds exactly one answer, and that answer survives the loss of any single record. In a bulk run of 2,000 seeds at each of three levels, every case passed every check; generating one takes 1 to 23 ms on average. Nothing in the running app uses it yet, and nobody has played a case. Run `npm test` for the 39 tests and `npm run check:cases` for the bulk check. See [the case generator](docs/case-generator.md) for the rules, the measurements, and what is left.
+
+The station was renamed Port Sufferance in the same pass, with the station code `PSF` on its signs, hulls and terminals. The package, repository and deployment address keep their earlier names.
 
 The imported foreground models are **Animated Robot**, **Scifi Computer**, **Tree Spiral**, and **Cooking Pot** by Quaternius, downloaded from Poly Pizza under CC0. The service unit uses its supplied idle animation. Repeated consoles, plants, and pots share geometry and materials. Selected terminal bodies, planter growth, specimen branches, and cookware proxies are omitted only after their replacement asset loads successfully; otherwise the procedural versions remain available. Creator/source links and exact file inspection records are in [model assets](docs/model-assets.md), [machine-readable metadata](docs/model-assets.json), and the in-app Controls credits link. Run `node scripts/inspect-glb.mjs public/models/poly-pizza/*.glb` to inspect the original files again.
 

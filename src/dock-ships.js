@@ -543,9 +543,9 @@ function tunnel(yard, frame, lock, out, port, bore) {
  */
 export function createDockShips({glow = null} = {}) {
   const markings = createMarkings([
-    ['liner', 'PFC 07   LONG WAY ROUND', 44], ['shuttle', 'PFC 06   SIX MINUTES', 36], ['tender', 'PFC 08   SEALED + COUNTED', 34],
+    ['liner', 'PSF 07   LONG WAY ROUND', 44], ['shuttle', 'PSF 06   SIX MINUTES', 36], ['tender', 'PSF 08   SEALED + COUNTED', 34],
     ['06', '06', 72], ['08', '08', 72],
-    ['cargo-a', 'KSU 418 207', 34], ['cargo-b', 'PFC 048 771', 34], ['cargo-c', 'DRY GOODS / SEALED', 34], ['cargo-d', 'ORE GRADE 2', 34],
+    ['cargo-a', 'KSU 418 207', 34], ['cargo-b', 'PSF 048 771', 34], ['cargo-c', 'DRY GOODS / SEALED', 34], ['cargo-d', 'ORE GRADE 2', 34],
   ]);
   const material = hullMaterial(markings.texture);
   const meshes = [];

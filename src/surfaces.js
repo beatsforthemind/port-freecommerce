@@ -45,7 +45,7 @@ export function createSurfaceLibrary() {
 
     // Small maintenance language becomes visible only when a visitor gets close.
     color.fillStyle = '#a2aaa2'; color.font = '600 12px sans-serif';
-    color.fillText(`PFC / ${String(470 + id).padStart(4, '0')}`, x + 30, y + 45);
+    color.fillText(`PSF / ${String(470 + id).padStart(4, '0')}`, x + 30, y + 45);
     color.font = '8px sans-serif'; color.fillText('PRESSURE SHELL • INSPECTION A', x + 30, y + 59);
     color.fillStyle = '#b2b6a8'; color.fillRect(x + 31, y + 70, 31, 3);
     color.fillStyle = '#949f98'; color.fillRect(x + 65, y + 70, 8, 3);

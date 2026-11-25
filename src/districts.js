@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { applyGlassSheen, readableTiles } from './kit.js';
 import { createSignage } from './signage.js';
-import { createHumanHeadGeometry, createHumanHairGeometry, createHumanTorsoGeometry, createHumanLimbGeometry, HUMAN_PALETTE, HUMAN_PROFILE } from './humanoid.js';
+import { createHumanHeadGeometry, createHumanHairGeometry, createHumanTorsoGeometry, createHumanLimbGeometry, HUMAN_PROFILE } from './humanoid.js';
 import { buildObservationDistrict } from './district-observation.js';
 import { buildMarketDistrict } from './district-market.js';
 import { buildDocksDistrict } from './district-docks.js';
@@ -10,11 +10,12 @@ import {TRAVEL_PACK_BODY,TRAVEL_PACK_STRAPS,TRAVEL_PACK_TRIM,travelPackPieceColo
 import {applyIndustrialSurface,createSurfaceLibrary,createPavingSurface} from './surfaces.js';
 import {createContactShadows} from './contact-shadows.js';
 import {CROWD_PACE} from './population-timetable.js';
+import {commuterWardrobe} from './data/wardrobe.js';
 
 /** Connected station districts, all built locally without model downloads. */
 export function createDistricts({glow = null, signage = null} = {}) {
   const group = new THREE.Group();
-  group.name = 'FreeCommerce · outer districts';
+  group.name = 'Sufferance · outer districts';
   const ownSignage = signage ? null : createSignage();
   const signs = signage || ownSignage;
   const colliders = [];
@@ -71,7 +72,7 @@ export function createDistricts({glow = null, signage = null} = {}) {
   const atlasCanvas = document.createElement('canvas');
   atlasCanvas.width = atlasCanvas.height = 1024;
   const ac = atlasCanvas.getContext('2d');
-  const atlasTitles = ['LOCAL / ARRIVALS', 'HOT NOODLES / 24', 'CAUTION / SERVICE', 'PFC / FREIGHT', 'PELAGOS / ORBIT', 'OPTICAL ARRAY', 'SEALED / DRY GOODS', 'AIR / RECOVERY', 'SECOND ORBIT', 'PFC / PUBLIC DECK', 'RECLAIM / REUSE', 'DEPARTURES / 07', 'LOCAL EXCHANGE', 'GLAZING / 09', 'TRADE CLEARANCE', 'PERSONAL TRANSIT'];
+  const atlasTitles = ['LOCAL / ARRIVALS', 'HOT NOODLES / 24', 'CAUTION / SERVICE', 'PSF / FREIGHT', 'PELAGOS / ORBIT', 'OPTICAL ARRAY', 'SEALED / DRY GOODS', 'AIR / RECOVERY', 'SECOND ORBIT', 'PSF / PUBLIC DECK', 'RECLAIM / REUSE', 'DEPARTURES / 07', 'LOCAL EXCHANGE', 'GLAZING / 09', 'TRADE CLEARANCE', 'PERSONAL TRANSIT'];
   for (let tile = 0; tile < 16; tile++) {
     const ox = (tile % 4) * 256, oy = Math.floor(tile / 4) * 256;
     ac.save(); ac.translate(ox, oy);
@@ -95,7 +96,7 @@ export function createDistricts({glow = null, signage = null} = {}) {
       ac.fillStyle = '#d4d5b7'; ac.font = '600 38px sans-serif'; ac.fillText(`7${tile}—048`, 22, 107);
       ac.font = '12px sans-serif'; ac.fillText('ORIGIN VERIFIED / SEAL INTACT', 22, 131, 211);
       for (let x = 22; x < 230; x += 5) { ac.fillStyle = x % 3 ? '#bdcbb1' : '#6e8b7e'; ac.fillRect(x, 160, x % 7 ? 2 : 4, 52); }
-      ac.font = '11px sans-serif'; ac.fillText('PFC   048  /  62071', 22, 232);
+      ac.font = '11px sans-serif'; ac.fillText('PSF   048  /  62071', 22, 232);
     } else {
       for (let row = 0; row < 5; row++) {
         ac.fillStyle = row % 2 ? '#88a291' : '#b5bea2'; ac.font = '13px sans-serif';
@@ -185,21 +186,21 @@ export function createDistricts({glow = null, signage = null} = {}) {
   const crowdMeshes=[bodies,heads,legs,bags,hair];
   // The commuters never leave the concourse: they are skipped with it.
   for(const object of crowdMeshes){object.instanceMatrix.setUsage(THREE.DynamicDrawUsage);object.frustumCulled=false;object.userData.concourseInterior=true;}
+  const commuterWardrobes=[];
   for(let i=0;i<crowdCount;i++) {
-    const coat=HUMAN_PALETTE.coats[i%HUMAN_PALETTE.coats.length];
-    const trousers=HUMAN_PALETTE.trousers[i%HUMAN_PALETTE.trousers.length];
-    const skin=HUMAN_PALETTE.skin[(i*3)%HUMAN_PALETTE.skin.length];
     // Every third commuter wears a vest over a close undersuit; the rest wear a jacket with a trimmed collar.
-    const under=HUMAN_PALETTE.under[i%HUMAN_PALETTE.under.length],sleeve=i%3===1?under:coat;
+    // Which, and in which colours, is decided in the wardrobe.
+    const wear=commuterWardrobe(i);commuterWardrobes.push(wear);
+    const {coat,trousers,skin,sleeve,collar,boots}=wear.colours;
     bodies.setColorAt(i,tint.set(coat));heads.setColorAt(i,tint.set(skin));
-    hair.setColorAt(i,tint.set(HUMAN_PALETTE.hair[(i*3+1)%HUMAN_PALETTE.hair.length]));
+    hair.setColorAt(i,tint.set(wear.hair.colour));
     for(let part=0;part<8;part++)legs.setColorAt(i*LIMBS+part,tint.set(part<4?trousers:sleeve));
     legs.setColorAt(i*LIMBS+NECK,tint.set(skin));
-    legs.setColorAt(i*LIMBS+COLLAR,tint.set(i%3===1?under:HUMAN_PALETTE.trim[i%HUMAN_PALETTE.trim.length]));
+    legs.setColorAt(i*LIMBS+COLLAR,tint.set(collar));
     legs.setColorAt(i*LIMBS+HIPS,tint.set(trousers));
     for(let side=0;side<2;side++){
       legs.setColorAt(i*LIMBS+HAND+side,tint.set(skin));
-      legs.setColorAt(i*LIMBS+BOOT+side,tint.set(i%2?'#3b3229':'#293338'));
+      legs.setColorAt(i*LIMBS+BOOT+side,tint.set(boots));
       bags.setColorAt(i*2+side,tint.set('#1d2325'));
     }
     if(i%3===0){
@@ -361,7 +362,10 @@ export function createDistricts({glow = null, signage = null} = {}) {
   }
   update(0, 0);
   function smoothWalk(value){const t=Math.max(0,Math.min(1,value));return t*t*(3-2*t);}
-  return {group,colliders,layouts,update,obstructs,get behaviorSnapshot(){return commuterBehavior.snapshot(motionTime*CROWD_PACE);},dispose(){
+  return {group,colliders,layouts,update,obstructs,get behaviorSnapshot(){return commuterBehavior.snapshot(motionTime*CROWD_PACE);},
+    // What each commuter wears, by the same id as the behaviour snapshot.
+    get commuterWardrobes(){return commuterWardrobes.map((wardrobe,i)=>({id:commuterBehavior.records[i].id,wardrobe}));},
+    dispose(){
     if(disposed)return;disposed=true;
     ownSignage?.dispose();
     // A district releases what the shared traversal below cannot reach.

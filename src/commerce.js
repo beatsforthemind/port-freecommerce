@@ -6,7 +6,7 @@ import { readableTiles } from './kit.js';
 /** Small independent traders make the port feel like a place people actually use. */
 export function createCommerce({importedTree = false, importedPot = false, glow = null} = {}) {
   const group = new THREE.Group();
-  group.name = 'FreeCommerce / independent traders';
+  group.name = 'Sufferance / independent traders';
   const colliders = [];
   const resources = [];
   const time = {value: 0};
@@ -41,7 +41,7 @@ export function createCommerce({importedTree = false, importedPot = false, glow 
     ['ORBITAL ORCHARD', 'SEED STOCK IN TRANSIT', 'GROW SOMETHING ELSE / CYCLE 327', '#4a645b'],
     ['HANDS / HEAT / HOME', 'INDEPENDENT FREE TRADE', 'A PLACE BETWEEN A MILLION PLACES', '#a8764f'],
     ['LIVE CULTURE', 'DO NOT UNSEAL', 'KEEP UPRIGHT / ATMOSPHERE SENSITIVE', '#9a7b4f'],
-    ['PFC / COMMUNITY TRADE', 'MANIFEST 327.06', 'ORIGIN VERIFIED · DESTINATION OPTIONAL', '#3e5855'],
+    ['PSF / COMMUNITY TRADE', 'MANIFEST 327.06', 'ORIGIN VERIFIED · DESTINATION OPTIONAL', '#3e5855'],
     ['SMALL COMFORTS', 'SALT TEA / 03    NIGHT BROTH / 05', 'OPEN UNTIL THE SHIP LEAVES', '#9b674b'],
   ];
   for (let index = 0; index < tiles.length; index++) {

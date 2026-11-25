@@ -47,7 +47,7 @@ function shaderMotionBounds(geometry) {
  */
 export function createStationLife() {
   const group = new THREE.Group();
-  group.name = 'FreeCommerce / everyday mechanical rituals';
+  group.name = 'Sufferance / everyday mechanical rituals';
   const colliders = [{minX: 27.65, maxX: 29.75, minZ: 25.8, maxZ: 30.2}];
   // Start mid-service so both lines are visible from the arrival camera.
   const time = {value: 32};

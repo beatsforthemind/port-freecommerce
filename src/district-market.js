@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { createHumanHeadGeometry, createHumanHairGeometry, createHumanTorsoGeometry, createHumanLimbGeometry, HUMAN_PALETTE, HUMAN_PROFILE } from './humanoid.js';
+import { createHumanHeadGeometry, createHumanHairGeometry, createHumanTorsoGeometry, createHumanLimbGeometry, HUMAN_PROFILE } from './humanoid.js';
+import { stallkeeperWardrobe } from './data/wardrobe.js';
 import { applyIndustrialSurface } from './surfaces.js';
 
 /**
@@ -82,6 +83,8 @@ export function buildMarketDistrict({box, solid, footprint:registerFootprint, si
   const personRoot=new THREE.Object3D(),personPart=new THREE.Object3D();
   const personStart=new THREE.Vector3(),personEnd=new THREE.Vector3(),personDirection=new THREE.Vector3(),personUp=new THREE.Vector3(0,1,0),personRotation=new THREE.Quaternion(),personTint=new THREE.Color();
   let vendorCount=0;
+  // Where each stallkeeper stands and what they wear, for anything that needs to find them.
+  const stallkeepers=[];
   function personPiece(type,tint,x,y,z,sx,sy,sz,rx=0,ry=0,rz=0,quaternion) {
     const source=personGeometry[type].clone();
     const geometry=source.index?source.toNonIndexed():source;
@@ -103,24 +106,24 @@ export function buildMarketDistrict({box, solid, footprint:registerFootprint, si
     personPiece('limb',tint,personStart.x,personStart.y,personStart.z,width,length+.0125+top,depth,0,0,0,personRotation);
   }
   function stallkeeper(x,z,yaw) {
-    const index=vendorCount++,coat=HUMAN_PALETTE.coats[(index*2+1)%HUMAN_PALETTE.coats.length];
-    const skin=HUMAN_PALETTE.skin[(index*2+1)%HUMAN_PALETTE.skin.length],trousers=HUMAN_PALETTE.trousers[index%HUMAN_PALETTE.trousers.length];
+    // Which garments, in which colours, is decided in the wardrobe.
+    const index=vendorCount++,wear=stallkeeperWardrobe(index),{coat,skin,trousers}=wear.colours;
     personRoot.position.set(x,0,z);personRoot.rotation.set(0,yaw,0);personRoot.scale.set(1,1,1);personRoot.updateMatrix();
     personPiece('torso',coat,0,HUMAN_PROFILE.torsoY,0,...HUMAN_PROFILE.torsoScale);
-    const turn=index%2?.09:-.06,fuller=index%2?1.06:1;
+    const turn=index%2?.09:-.06,fuller=wear.hair.full?1.06:1;
     personPiece('head',skin,0,HUMAN_PROFILE.headY,0,...HUMAN_PROFILE.headScale,0,turn);
-    personPiece('cap',HUMAN_PALETTE.hair[(index*3+2)%HUMAN_PALETTE.hair.length],0,HUMAN_PROFILE.headY,0,...HUMAN_PROFILE.headScale.map(value=>value*fuller),0,turn);
+    personPiece('cap',wear.hair.colour,0,HUMAN_PROFILE.headY,0,...HUMAN_PROFILE.headScale.map(value=>value*fuller),0,turn);
     // Neck, a stand collar, rounded hips, and an apron hung clear of the chest.
     personPiece('limb',skin,0,1.492,.003,.112,.125,.115);
-    personPiece('limb',HUMAN_PALETTE.under[index%HUMAN_PALETTE.under.length],0,1.458,.003,.152,.06,.148);
+    personPiece('limb',wear.colours.collar,0,1.458,.003,.152,.06,.148);
     personPiece('limb',trousers,0,.886,0,.33,.12,.22);
-    personPiece('box',HUMAN_PALETTE.trim[index%HUMAN_PALETTE.trim.length],0,.99,.152,.26,.40,.02);
+    personPiece('box',wear.apron,0,.99,.152,.26,.40,.02);
     for(const side of [-1,1]) {
       personSegment(trousers,[side*.112,.88,0],[side*.12,.48,.015],.15,.165);
       personSegment(trousers,[side*.12,.48,.015],[side*.13,.105,0],.118,.132);
       // A boot: a sole on the deck and a rounded upper, taller at the heel than at the toe.
       personPiece('box','#1d2325',side*.13,.014,.065,.13,.028,.26);
-      personPiece('limb','#293338',side*.13,.067,.061,.122,.24,.1,-Math.PI/2);
+      personPiece('limb',wear.colours.boots,side*.13,.067,.061,.122,.24,.1,-Math.PI/2);
       const working=side>0||index%2===0;
       const shoulder=[side*.272,HUMAN_PROFILE.shoulderY,0],elbow=[side*.29,1.10,working?.17:.025],wrist=[side*(working?.20:.29),working?1.04:.84,working?.38:.045];
       // The sleeve's rounded top is the shoulder (lower for a working arm, which leans forward).
@@ -129,6 +132,7 @@ export function buildMarketDistrict({box, solid, footprint:registerFootprint, si
       if(working)personPiece('limb',skin,wrist[0],1.03,.43,.086,.14,.05,-Math.PI/2);
       else personPiece('limb',skin,wrist[0],.785,.045,.054,.125,.088);
     }
+    return {index,x,y:0,z,yaw,height:HUMAN_PROFILE.height,wardrobe:wear};
   }
 
   function canopy(x,z,w,d,y,tint,tilt=.3){
@@ -150,7 +154,7 @@ export function buildMarketDistrict({box, solid, footprint:registerFootprint, si
     for(let i=0;i<Math.ceil(w/1.1);i++) B(i%2?m.cloth:m.cream,x-w/2+.5+i*1.1,y-.45,z+d/2,1.04,.45,.055);
   }
 
-  function stall({x,z,w,d,face,tint,name,kind}){
+  function stall({id,x,z,w,d,face,tint,name,kind}){
     const east=face==='east', faceX=east?x+w/2+.1:x, faceZ=east?z:z+d/2+.1;
     // Preserve the original private stall collider, while leaving actual floor
     // inside the counter recess for an adult rather than a floating bust.
@@ -179,7 +183,7 @@ export function buildMarketDistrict({box, solid, footprint:registerFootprint, si
       }
     }
     const vendorX=east?faceX-.75:x-1.1,vendorZ=east?z+1:faceZ-.75;
-    stallkeeper(vendorX,vendorZ,east?Math.PI/2:0);
+    stallkeepers.push({id,stall:name,...stallkeeper(vendorX,vendorZ,east?Math.PI/2:0)});
     for(let i=0;i<6;i++){
       const along=(i-2.5)*(east?d:w)/7;
       const px=east?faceX+.04:x+along, pz=east?z+along:faceZ+.03;
@@ -211,10 +215,10 @@ export function buildMarketDistrict({box, solid, footprint:registerFootprint, si
   }
 
   // These alternate sides of the route, so no sight line crosses the whole room.
-  stall({x:-49,z:27,w:10,d:8,face:'east',tint:m.stallRust,name:'SALT + STATIC',kind:'produce'});
-  stall({x:-64,z:35,w:9,d:9,face:'north',tint:m.stallSage,name:'HOT NOODLES / 24',kind:'food'});
-  stall({x:-81,z:18,w:12,d:8,face:'north',tint:m.stallRed,name:'SECOND ORBIT',kind:'salvage'});
-  stall({x:-91,z:43,w:6,d:7,face:'east',tint:m.cloth,name:'AFTER HOURS',kind:'salvage'});
+  stall({id:'stall-salt-static',x:-49,z:27,w:10,d:8,face:'east',tint:m.stallRust,name:'SALT + STATIC',kind:'produce'});
+  stall({id:'stall-hot-noodles',x:-64,z:35,w:9,d:9,face:'north',tint:m.stallSage,name:'HOT NOODLES / 24',kind:'food'});
+  stall({id:'stall-second-orbit',x:-81,z:18,w:12,d:8,face:'north',tint:m.stallRed,name:'SECOND ORBIT',kind:'salvage'});
+  stall({id:'stall-after-hours',x:-91,z:43,w:6,d:7,face:'east',tint:m.cloth,name:'AFTER HOURS',kind:'salvage'});
 
   // The threshold and the second elbow have overlapping, lower fabric ceilings.
   canopy(-37.7,30,10.5,23,6.8,'#b38d62',-.3);
@@ -290,7 +294,7 @@ export function buildMarketDistrict({box, solid, footprint:registerFootprint, si
   return {
     id:'market',surfaces:[{polygon:footprint,height:0}],
     spawn:{position:[-38,1.75,30],yaw:Math.PI/2},
-    terminal:{x:-73,z:46},routes,resources,
+    terminal:{x:-73,z:46},routes,resources,stallkeepers,
     landmarks:[
       {title:'The Common Table',x:-90.7,z:30.6,radius:5,text:'No minimum purchase. No assigned seats. A thousand arguments have ended here over someone else’s soup.'},
       {title:'Salt + Static',x:-41.5,z:27,radius:3,text:'Preserved fruit, transit salt, and a green ingredient whose customs classification changes every week.'},

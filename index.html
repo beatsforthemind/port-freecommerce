@@ -4,21 +4,21 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#111c20" />
-    <meta name="description" content="Step inside Port FreeCommerce. An immense, original first-person space station experience inspired by the Murderbot universe, built with Three.js." />
-    <title>Port FreeCommerce — A Station Experience</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect fill='%23e4a06a' width='64' height='64'/%3E%3Cpath d='M18 45V19h27v7H25v7h15v7H25v5z' fill='%23131d20'/%3E%3C/svg%3E" />
+    <meta name="description" content="Step inside Port Sufferance. An immense, original first-person space station experience inspired by the Murderbot universe, built with Three.js." />
+    <title>Port Sufferance — A Station Experience</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect fill='%23e4a06a' width='64' height='64'/%3E%3Cpath d='M18 19h27v6H25v4h20V45H18v-6h20v-4H18z' fill='%23131d20'/%3E%3C/svg%3E" />
     <link rel="preload" href="/src/fonts/space-grotesk-latin-wght.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/src/fonts/barlow-condensed-latin-600.woff2" as="font" type="font/woff2" crossorigin />
   </head>
   <body>
-    <canvas id="station" aria-label="Three-dimensional Port FreeCommerce space station"></canvas>
+    <canvas id="station" aria-label="Three-dimensional Port Sufferance space station"></canvas>
     <div class="vignette" aria-hidden="true"></div>
     <div class="grain" aria-hidden="true"></div>
 
     <header class="topbar">
-      <a class="wordmark" href="#" id="home" aria-label="Port FreeCommerce home">
-        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 27V5h25v6H10v5h14v6H10v5z" fill="currentColor"/></svg>
-        <span>PORT<br>FREECOMMERCE</span>
+      <a class="wordmark" href="#" id="home" aria-label="Port Sufferance home">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 5h25v5H10v3.5h18V27H3v-5h18v-3.5H3z" fill="currentColor"/></svg>
+        <span>PORT<br>SUFFERANCE</span>
       </a>
       <span class="topbar-label">AN ORBITAL EXPERIENCE</span>
       <div class="topbar-actions">
@@ -48,14 +48,14 @@
         <div class="location-coordinates">DECK 01 <span>09.714 / 62.008</span></div>
       </aside>
       <footer class="arrival-footer">
-        <span>PORT FREECOMMERCE <b> / </b> INDEPENDENT TRADE STATION</span>
+        <span>PORT SUFFERANCE <b> / </b> INDEPENDENT TRADE STATION</span>
         <span class="fan-note">AN UNOFFICIAL MURDERBOT-INSPIRED EXPLORATION</span>
         <span class="scroll-mark">NO MISSION. JUST EXPLORE. <svg viewBox="0 0 20 20"><path d="M10 3v13m-5-5 5 5 5-5" fill="none" stroke="currentColor"/></svg></span>
       </footer>
     </main>
 
     <section id="exploration" class="exploration" hidden aria-label="Exploration controls">
-      <div class="explore-location"><span id="deck-name" class="eyebrow">PORT FREECOMMERCE / DECK 01</span><h2 id="zone-name">The concourse</h2><span id="zone-description">All arrivals become departures.</span></div>
+      <div class="explore-location"><span id="deck-name" class="eyebrow">PORT SUFFERANCE / DECK 01</span><h2 id="zone-name">The concourse</h2><span id="zone-description">All arrivals become departures.</span></div>
       <div class="crosshair" aria-hidden="true"></div>
       <div id="interaction-hint" class="interaction-hint" hidden><span class="keycap">E</span><span id="interaction-label">Read terminal</span></div>
       <div class="explore-bottom">
@@ -97,7 +97,7 @@
 
     <dialog id="pause-dialog" class="station-dialog pause-dialog"><div class="dialog-top"><span class="eyebrow">PERSONAL FEED / PAUSED</span><span class="pause-indicator">Ⅱ</span></div><h2>The station carries on.</h2><p class="dialog-intro">Take a moment. There is no schedule to keep.</p><button class="enter-button" id="resume-button">RESUME EXPLORING <span>↗</span></button><button id="return-button" class="return-button">RETURN TO ARRIVAL VIEW</button></dialog>
 
-    <dialog id="terminal-dialog" class="station-dialog terminal-dialog"><div class="dialog-top"><span class="eyebrow">PUBLIC INFORMATION / OPEN ACCESS</span><button class="close-button" aria-label="Close terminal" data-close>×</button></div><span id="terminal-code" class="terminal-code">PFC—001</span><h2 id="terminal-title"></h2><div id="terminal-body"></div><button class="text-button terminal-close" data-close>DISCONNECT <span>↗</span></button></dialog>
+    <dialog id="terminal-dialog" class="station-dialog terminal-dialog"><div class="dialog-top"><span class="eyebrow">PUBLIC INFORMATION / OPEN ACCESS</span><button class="close-button" aria-label="Close terminal" data-close>×</button></div><span id="terminal-code" class="terminal-code">PSF—001</span><h2 id="terminal-title"></h2><div id="terminal-body"></div><button class="text-button terminal-close" data-close>DISCONNECT <span>↗</span></button></dialog>
 
     <div id="station-chatter" class="ambient-chatter" aria-live="off"><span id="chatter-speaker"></span><p id="chatter-line"></p></div>
     <div id="toast" class="toast" role="status"></div>
