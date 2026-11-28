@@ -69,6 +69,13 @@ export function createSession({ manifest, storage, clock = () => new Date() }) {
     return { title: stored.title, level: stored.save.level, seed: stored.save.seed, daily: stored.daily || null };
   }
 
+  /** Drops a stored claim that no longer fits this station or generator. True if there was one. */
+  function dropStale() {
+    if (storage.read(SAVE_KEY) === null || peek()) return false;
+    storage.remove(SAVE_KEY);
+    return true;
+  }
+
   /** Takes up the stored claim again. False, and nothing stored, if there is none that still fits. */
   function resume() {
     const stored = parse(storage.read(SAVE_KEY));
@@ -184,7 +191,7 @@ export function createSession({ manifest, storage, clock = () => new Date() }) {
     get licence() { return licence; },
     /** Whether the day's claim is already on the licence, held or not. */
     dailyDone() { const day = dayOf(clock()); return licence.closed.some(entry => entry.daily === day); },
-    peek, resume, start, dispatch, note, guide, draft, setAside,
+    peek, dropStale, resume, start, dispatch, note, guide, draft, setAside,
     /** `listener(events)` hears everything that happens. Returns a function that removes it. */
     on(listener) { listeners.add(listener); return () => listeners.delete(listener); },
   };

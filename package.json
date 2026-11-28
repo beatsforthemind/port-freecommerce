@@ -9,7 +9,10 @@
     "build": "vite build && node scripts/verify-build.mjs",
     "preview": "vite preview --host 127.0.0.1",
     "check:build": "node scripts/verify-build.mjs",
-    "test": "node --test \"test/*.test.mjs\"",
+    "test": "node --test \"test/*.test.mjs\" && node scripts/bake-station.mjs --check",
+    "check:station": "node scripts/bake-station.mjs --check",
+    "play": "node scripts/play-claim.mjs",
+    "play:paths": "node scripts/check-claim-paths.mjs",
     "check:cases": "node scripts/verify-cases.mjs"
   },
   "dependencies": { "three": "^0.187.0" },

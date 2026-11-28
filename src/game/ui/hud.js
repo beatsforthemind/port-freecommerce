@@ -17,6 +17,10 @@ export function createHud({ isTouch, onCasebook, onStopGuide }) {
   const touchBook = h('button.xr-touch-book', { type: 'button', hidden: true, 'aria-label': 'Open the casebook', onclick: onCasebook }, 'C');
   const root = h('div.xr-hud', { hidden: true }, claim, aim, way, touchBook);
   host.append(root);
+  // The station's own controls guide gains one line once the game has been opened.
+  const guide = document.querySelector('#help-dialog .controls-list');
+  const guideRow = guide ? h('p', {}, h('span', {}, 'Casebook, with a claim open'), h('b', {}, 'C')) : null;
+  if (guideRow) guide.append(guideRow);
   let lastAim = '', lastWay = '', lastTurn = null, lastRef = '', lastCount = -1;
 
   return {
@@ -44,6 +48,6 @@ export function createHud({ isTouch, onCasebook, onStopGuide }) {
         if (degrees !== lastTurn) { lastTurn = degrees; arrow.style.transform = `rotate(${degrees}deg)`; }
       }
     },
-    dispose() { root.remove(); document.body.classList.remove('examining'); },
+    dispose() { root.remove(); guideRow?.remove(); document.body.classList.remove('examining'); },
   };
 }

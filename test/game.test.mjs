@@ -123,10 +123,22 @@ test('a stored claim that does not fit is dropped, never repaired', () => {
     spoil(stored);
     storage.map.set(SAVE_KEY, JSON.stringify(stored));
     const again = createSession({ manifest, storage, clock: fixedClock });
+    // A claim from another station or version can be seen to be stale without generating it.
+    if (again.peek() === null) {
+      assert.equal(again.dropStale(), true, 'a stale claim is dropped when asked');
+      assert.equal(storage.map.has(SAVE_KEY), false);
+      assert.equal(again.dropStale(), false, 'and only once');
+      storage.map.set(SAVE_KEY, JSON.stringify(stored));
+    }
     assert.equal(again.resume(), false);
     assert.equal(again.open, false);
     assert.equal(storage.map.has(SAVE_KEY), false);
   }
+  // A claim that still fits is left alone.
+  const kept = memory(), keeper = createSession({ manifest, storage: kept, clock: fixedClock });
+  keeper.start({ seed: 5, level: 'easy' });
+  assert.equal(createSession({ manifest, storage: kept, clock: fixedClock }).dropStale(), false);
+  assert.equal(kept.map.has(SAVE_KEY), true);
   const storage = memory();
   storage.map.set(SAVE_KEY, '{not json');
   storage.map.set(LICENCE_KEY, '[]');

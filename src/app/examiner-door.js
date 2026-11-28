@@ -14,7 +14,13 @@ export function createExaminerDoor({ shell, interactions, storage, world, visit,
 
   // A link may carry a claim: ?claim=<seed>&level=<easy|standard|hard>, or ?claim=today.
   const params = new URLSearchParams(location.search);
-  const linked = params.has('claim') ? { claim: params.get('claim'), level: params.get('level') || 'standard' } : null;
+  let linked = params.has('claim') ? { claim: params.get('claim'), level: params.get('level') || 'standard' } : null;
+  // While a claim is open the address carries it. After a reload that is the visitor's own
+  // claim, to be resumed, and not a claim someone sent them, to be started again.
+  const stored = storedClaim();
+  if (linked && stored?.save && (linked.claim === 'today'
+    ? stored.daily === new Date().toISOString().slice(0, 10)
+    : !stored.daily && Number(linked.claim) === stored.save.seed && linked.level === stored.save.level)) linked = null;
 
   /** The game, loaded on first use. */
   function load() {
@@ -24,9 +30,10 @@ export function createExaminerDoor({ shell, interactions, storage, world, visit,
     return loading;
   }
 
-  function storedTitle() {
-    try { return JSON.parse(storage.read(SAVE_KEY) || 'null')?.title || null; } catch { return null; }
+  function storedClaim() {
+    try { return JSON.parse(storage.read(SAVE_KEY) || 'null'); } catch { return null; }
   }
+  const storedTitle = () => storedClaim()?.title || null;
 
   function refreshLabel() {
     if (!label) return;
@@ -34,6 +41,8 @@ export function createExaminerDoor({ shell, interactions, storage, world, visit,
     label.textContent = linked ? 'OPEN THE LINKED CLAIM' : title ? `RESUME ${title.split(':')[0].toUpperCase()}` : 'TAKE A CLAIM';
   }
   refreshLabel();
+  // A claim put down on the way back to the title view is offered again there.
+  shell.onModeChange(next => { if (next === 'arrival') refreshLabel(); });
 
   button?.addEventListener('click', async () => {
     if (!shell.ready) return;
@@ -41,6 +50,8 @@ export function createExaminerDoor({ shell, interactions, storage, world, visit,
     // Arrive standing at the office counter; the desk opens as soon as the register is in.
     visit.begin(office ? { position: [office.stand.x, office.stand.y + 1.75, office.stand.z], yaw: office.stand.yaw } : null);
     const game = await load();
+    // The game may have dropped a stored claim that no longer fits; the button should not go on offering it.
+    refreshLabel();
     game?.openDesk({ linked, arriving: true });
   });
 

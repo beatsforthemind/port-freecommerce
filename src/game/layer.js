@@ -11,15 +11,16 @@ const MAX_RINGS = 32, MAX_MARKS = 8;
 export function createLayer({ scene }) {
   const group = new THREE.Group();
   group.name = 'Examiner / leads and marks';
+  // Single-sided: a see-through surface drawn on both sides is submitted twice.
   const flat = { transparent: true, depthWrite: false, fog: false, toneMapped: false };
-  const ringMaterial = new THREE.MeshBasicMaterial({ ...flat, color: '#f0b57c', opacity: .8, side: THREE.DoubleSide });
-  const rings = new THREE.InstancedMesh(new THREE.RingGeometry(.5, .62, 40).rotateX(-Math.PI / 2), ringMaterial, MAX_RINGS);
-  const beamMaterial = new THREE.MeshBasicMaterial({ ...flat, color: '#f6cf96', opacity: .3, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(.07, .16, 1, 14, 1, true).translate(0, .5, 0), beamMaterial);
+  const ringMaterial = new THREE.MeshBasicMaterial({ ...flat, color: '#f0b57c', opacity: .8 });
+  const rings = new THREE.InstancedMesh(new THREE.RingGeometry(.66, .8, 48).rotateX(-Math.PI / 2), ringMaterial, MAX_RINGS);
+  const beamMaterial = new THREE.MeshBasicMaterial({ ...flat, color: '#f6cf96', opacity: .42, blending: THREE.AdditiveBlending });
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(.1, .3, 1, 16, 1, true).translate(0, .5, 0), beamMaterial);
   const markMaterial = new THREE.MeshBasicMaterial({ color: '#f6cf96', fog: false, toneMapped: false });
   const marks = new THREE.InstancedMesh(new THREE.OctahedronGeometry(.085, 0).scale(1, 1.5, 1), markMaterial, MAX_MARKS);
   for (const mesh of [rings, marks]) { mesh.count = 0; mesh.frustumCulled = false; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); }
-  beam.visible = false; beam.frustumCulled = false;
+  rings.visible = marks.visible = beam.visible = false; beam.frustumCulled = false;
   group.add(rings, beam, marks);
   scene.add(group);
   const transform = new THREE.Object3D();
@@ -33,6 +34,8 @@ export function createLayer({ scene }) {
       if (key === ringKey) return;
       ringKey = key;
       rings.count = Math.min(points.length, MAX_RINGS);
+      // An empty batch is not submitted at all.
+      rings.visible = rings.count > 0;
       for (let i = 0; i < rings.count; i++) {
         // Four centimetres proud of the deck: nothing else owns that plane.
         transform.position.set(points[i].x, points[i].y + .04, points[i].z); transform.rotation.set(0, 0, 0); transform.scale.setScalar(1); transform.updateMatrix();
@@ -43,7 +46,7 @@ export function createLayer({ scene }) {
     /** A column of light at a point, or none. */
     setBeam(point) {
       beam.visible = Boolean(point);
-      if (point) { beam.position.set(point.x, point.y, point.z); beam.scale.set(1, 7, 1); }
+      if (point) { beam.position.set(point.x, point.y, point.z); beam.scale.set(1, 11, 1); }
     },
     /** How many marks are in use this frame; place each with `mark`. */
     beginMarks(elapsedStep, still) { marks.count = 0; if (!still) spin += elapsedStep * .9; },
@@ -52,8 +55,8 @@ export function createLayer({ scene }) {
       transform.position.set(x, y, z); transform.rotation.set(0, spin, 0); transform.scale.setScalar(1); transform.updateMatrix();
       marks.setMatrixAt(marks.count++, transform.matrix);
     },
-    endMarks() { if (marks.count) marks.instanceMatrix.needsUpdate = true; },
-    clear() { ringKey = ''; rings.count = 0; marks.count = 0; beam.visible = false; },
+    endMarks() { marks.visible = marks.count > 0; if (marks.count) marks.instanceMatrix.needsUpdate = true; },
+    clear() { ringKey = ''; rings.count = 0; marks.count = 0; rings.visible = marks.visible = beam.visible = false; },
     stats: Object.freeze({ drawCalls: 3, textures: 0, lights: 0 }),
     dispose() {
       group.removeFromParent();

@@ -11,6 +11,7 @@ import { placeLeads, peopleLeads } from './leads.js';
 import { createCasebook } from './ui/casebook.js';
 import { createSheets } from './ui/sheets.js';
 import { createHud } from './ui/hud.js';
+import { createMapMarks } from './ui/map.js';
 import { createLayer } from './layer.js';
 import { createField } from './field.js';
 import { createCues } from './cues.js';
@@ -25,6 +26,8 @@ export async function createGame({ shell, interactions, storage, world, visit })
 
   const isTouch = document.body.classList.contains('touch-device');
   const session = createSession({ manifest, storage });
+  // A claim left open on an older register cannot be taken up again. The clerk says so once.
+  let lapsed = session.dropStale();
   const cues = createCues({ audio: () => world.audio });
   const layer = createLayer({ scene: world.scene });
   let casebook, sheets, field;
@@ -100,13 +103,18 @@ export async function createGame({ shell, interactions, storage, world, visit })
   field = createField({ session, station, manifest, world, interactions, hud, layer, open: { place: (id, about) => sheets.openPlace(id, about), person: figure => sheets.openPerson(figure) } });
   casebook = createCasebook({ session, station, shell, field, actions });
   sheets = createSheets({ session, station, manifest, shell, field, actions, context: () => casebook.context() });
+  const mapMarks = createMapMarks({ session, shell, field, world });
 
   const offSession = session.on(events => {
     if (events.some(event => ['opened', 'closed', 'verdict', 'found'].includes(event.type))) sync();
   });
+  // What the game's own work costs each frame, as a running mean in milliseconds.
+  let frameCost = 0;
   const offFrame = world.onFrame(dt => {
     if (!session.open || shell.mode === 'arrival') return;
+    const started = performance.now();
     field.tick(dt);
+    frameCost += (performance.now() - started - frameCost) * .02;
   });
   const offKey = shell.onKey(event => {
     if (event.code !== 'KeyC' || !session.open || event.target?.tagName === 'SELECT') return;
@@ -135,7 +143,7 @@ export async function createGame({ shell, interactions, storage, world, visit })
     get state() {
       if (!session.open) return { open: false, licence: session.licence.closed.length };
       const made = session.made, state = session.state;
-      return { open: true, title: made.title, seed: made.seed, level: made.level, frame: made.frame, status: state.status, found: state.found.length, total: made.items.length, filings: state.filings.length, links: state.links.length, guide: session.notes.guide, hide: made.hide, scene: made.scene, licence: session.licence.closed.length, aimed: field.aimed, rings: field.rings, layer: layer.stats };
+      return { open: true, title: made.title, seed: made.seed, level: made.level, frame: made.frame, status: state.status, found: state.found.length, total: made.items.length, filings: state.filings.length, links: state.links.length, guide: session.notes.guide, hide: made.hide, scene: made.scene, licence: session.licence.closed.length, aimed: field.aimed, rings: field.rings, layer: layer.stats, frameMs: frameCost };
     },
   };
 
@@ -147,12 +155,13 @@ export async function createGame({ shell, interactions, storage, world, visit })
       const about = interactions.get(station.claimsOffice)?.text || [];
       // A visitor who left a claim open and walks back in by the claim button picks it up at once.
       if (arriving && !linked && !session.open && session.peek() && session.resume()) { casebook.reset(); casebook.open('claim'); return; }
-      sheets.openDesk({ linked, about });
+      sheets.openDesk({ linked, about, message: lapsed ? 'The clerk cannot find the claim you left open. It was drawn on an older register and has been closed.' : '' });
+      lapsed = false;
     },
     dispose() {
       offSession(); offFrame(); offKey(); offMode();
       for (const figure of hidden) world.setHidden(figure, false);
-      field.dispose(); casebook.dispose(); sheets.dispose(); hud.dispose(); layer.dispose(); cues.dispose();
+      field.dispose(); casebook.dispose(); sheets.dispose(); hud.dispose(); layer.dispose(); cues.dispose(); mapMarks.dispose();
     },
   };
 }

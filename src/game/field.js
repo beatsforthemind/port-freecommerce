@@ -150,6 +150,9 @@ export function createField({ session, station, manifest, world, interactions, h
     /** The located place, or null if the station does not have it. */
     place: id => places.get(id) || null,
     sectorName: sector => capital(SECTOR_WORDS[sector] || sector),
+    sectorOf: (x, z) => sectorAt(x, z),
+    /** The number of the concourse deck nearest a height. */
+    deckAt: y => deckOf(y),
     /** Where a party was last seen: a sector, and a deck in the concourse. Never nearer than that. */
     whereabouts(figure, short = false) {
       if (!session.open || figure === session.made.hide || !world.locate(figure, spot)) return '';

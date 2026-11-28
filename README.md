@@ -1,6 +1,6 @@
 # Port Sufferance
 
-A vast, explorable first-person space station built with [Three.js](https://threejs.org/). An original setting, first inspired by the commercial stations of Martha Wells’s *The Murderbot Diaries*. Architecture, signs, planets, crowds, and sound are procedural. Selected CC0 foreground models by Quaternius are packaged with the project; the four GLBs total about 482 KiB and need no third-party runtime requests.
+A vast, explorable first-person space station built with [Three.js](https://threejs.org/), with a detective game in it for a visitor who asks for one. An original setting, first inspired by the commercial stations of Martha Wells’s *The Murderbot Diaries*. Architecture, signs, planets, crowds, and sound are procedural. Selected CC0 foreground models by Quaternius are packaged with the project; the four GLBs total about 482 KiB and need no third-party runtime requests.
 
 ## Run locally
 
@@ -39,6 +39,7 @@ From this folder, run `vercel` for a preview deployment, then `vercel --prod` wh
 - **H / ?:** controls and reduced camera motion.
 - **Escape:** pause and release the mouse.
 - On touch screens, move with the left joystick and drag the right side to look.
+- **C:** the casebook, while a claim is open (see below).
 - Sound and fullscreen can be toggled in the upper right. Sound is off initially. Controls includes volume and an optional footstep setting; these preferences are remembered locally.
 
 Four physically connected sectors are walkable: the monumental concourse, the planetary observation gallery, the commercial exchange, and transit docks. The sector map provides instant transit. Public terminals contain original station notices and environmental stories. Find all four sectors at your own pace.
@@ -52,19 +53,37 @@ The sectors now have distinct architecture and circulation:
 
 Travelers follow each area's real routes; readers sit on both observation levels and commuters cross the upper bridges. The map traces the actual public floors, including raised routes. The optional soundscape changes with each area's use and softens the crowd upstairs.
 
+## Take a claim
+
+The station is also a detective game, and the game is opt-in. Press **TAKE A CLAIM** on the title view, or walk to the Contracts & Claims office on Deck 01. A visitor who does neither gets the station as it always was, and downloads none of the game.
+
+You are an Examiner. The port has no police, so a crime exists only as a claim. Every person has a body that is seen, a pass that machines read and a name that papers hold, and no record shows more than one of the three. Read what the port recorded at its counters, readers and offices, question the parties and the keepers, join the three layers in your casebook, and file a Finding at the office or any public terminal. The clerk says how many of its five points fail and never which. Three filings are allowed and nothing is timed.
+
+Claims are generated from a seed, so a link such as `?claim=7&level=easy` or `?claim=today` gives everyone the same claim. A claim left open is kept in the browser and can be resumed. See [the Examiner's game](docs/examiner-game.md) and [the case generator](docs/case-generator.md).
+
+```sh
+npm test                 # 51 tests, and a check that the station matches its baked manifest
+npm run check:cases      # generates cases and runs every fairness check
+npm run play             # plays a whole claim in a real browser; needs the dev server and Playwright
+npm run play:paths       # resuming, putting a claim down, a stale save, the claim of the day
+```
+
 ## Project structure
 
 | File | Purpose |
 | --- | --- |
-| `src/main.js` | Renderer, frame loop, sectors and transit; exports the shell, interactions and a `world` record for layers built on the station |
+| `src/main.js` | Renderer, frame loop, sectors and transit; exports the shell, interactions, a `world` record (who and what stands where) and `visit` for layers built on the station |
 | `src/app/shell.js` | Visit mode, dialogs, toast line and keyboard shortcuts |
 | `src/app/interactions.js` | What **E** or the touch button can reach: listed entries, and providers such as the lifts |
 | `src/app/terminals.js` | The four public terminals: notices, bodies, markers and the reading dialog |
 | `src/app/storage.js` | Guarded browser storage for saved settings |
+| `src/app/examiner-door.js` | The one door into the Examiner's game: the second title button, the claims office, a claim in the page address. Loads the game on first use |
+| `src/places.js` | Names and locates the 81 places for the bake and for the running app, with a point to stand at each |
+| `src/game/` | The Examiner's game, loaded on opting in: session and saving, leads, the casebook, the place, party and desk sheets, the walking display, map marks, the in-world layer and its sounds |
 | `src/data/deck-shops.js`, `src/data/promenade-shops.js` | The shop catalogues as plain data, with no rendering code |
 | `src/data/wardrobe.js` | What every figure wears, as colours for the renderer and as words |
 | `src/data/station-manifest.json` | Places, walking times and figures, baked from the real station by `scripts/bake-station.mjs` |
-| `src/case/` | The case generator for the coming detective game: generator, solver, independent checker, play state, Finding evaluator and text. Pure logic, not yet used by the running app |
+| `src/case/` | The case generator: generator, solver, independent checker, play state, Finding evaluator and text. Pure logic, used by the game |
 | `src/lighting.js` | Light rig, the concourse shadow map, per-sector reflection probes, detail tiers |
 | `src/render-governor.js` | Adaptive pixel ratio that holds the frame budget, then sheds lighting detail |
 | `src/glow.js` | Fixture halos, lit-panel surrounds, and floor light pools in two instanced draws |
@@ -88,7 +107,7 @@ Travelers follow each area's real routes; readers sit on both observation levels
 | `src/escalators.js` | GPU moving treads, direction nosings, automatic belt carry, and reduced-motion access |
 | `src/promenade-directory.js` | Original business catalog and a shared atlas for storefront signs and counter notices |
 | `src/promenade-shops.js` | Eleven types of stocked shops along both promenade walls, each fitted out in its own colour |
-| `src/promenade-keepers.js` | Stationary merchants in one mesh, sharing the established human proportions |
+| `src/promenade-keepers.js` | The shopkeepers of Deck 02 and Deck 01, one mesh a deck, sharing the established human proportions |
 | `src/navigation.js` | Shared polygon floors, height sampling, vertical collisions, sector classification, and a cell index for fast queries |
 | `src/station-plan.js` | Station map generated from the real public floors |
 | `src/surfaces.js` | Cached procedural panel albedo/normal atlases and district paving, with physically scaled UVs |
@@ -147,9 +166,11 @@ The shopfront pass makes the station's businesses read as shops. Deck 01's flat 
 
 The seams pass changes nothing a visitor can see or do. `src/main.js` hands the visit mode, dialogs, toast line, shortcuts, interactable things, terminals and saved settings to four modules under `src/app/`, and exports them with a `world` record of who stands where and what they wear. The shop catalogues and every figure's wardrobe are now plain data under `src/data/`, readable by code that never draws anything. A scripted walkthrough compared the previous build with this one: 68 recorded steps, the 207 meshes in each of 12 views, and 12 screenshots. Every mesh matched in geometry, instance transforms and colours. The screenshots differed by at most two levels in 255, and one draw-call sample differed, both of which also happen between two runs of the previous build. Real pointer lock and a full lift ride were not covered by the walkthrough.
 
-The case generator pass builds the part of the coming detective game that has no picture. The player will be an Examiner licensed by Contracts & Claims on Deck 01. Every person on the port has a body that is seen, a pass that machines record and a name that papers hold; solving a claim means joining all three for one person and filing a Finding. `src/case/` invents a theft or a killing from a seed, on a manifest of 81 places and 116 figures baked from the real station. It ships a case only when a separate checker, reading only what the player can read, finds exactly one answer, and that answer survives the loss of any single record. In a bulk run of 2,000 seeds at each of three levels, every case passed every check; generating one takes 1 to 23 ms on average. Nothing in the running app uses it yet, and nobody has played a case. Run `npm test` for the 39 tests and `npm run check:cases` for the bulk check. See [the case generator](docs/case-generator.md) for the rules, the measurements, and what is left.
+The case generator pass built the part of the detective game that has no picture. The player is an Examiner licensed by Contracts & Claims on Deck 01. Every person on the port has a body that is seen, a pass that machines record and a name that papers hold; solving a claim means joining all three for one person and filing a Finding. `src/case/` invents a theft or a killing from a seed, on a manifest of 81 places and 116 figures baked from the real station. It ships a case only when a separate checker, reading only what the player can read, finds exactly one answer, and that answer survives the loss of any single record. In a bulk run of 2,000 seeds at each of three levels, every case passed every check; generating one takes 1 to 23 ms on average. At the end of that pass nothing in the running app used it, and nobody had played a case. Run `npm test` for the 39 tests and `npm run check:cases` for the bulk check. See [the case generator](docs/case-generator.md) for the rules, the measurements, and what is left.
 
 The station was renamed Port Sufferance in the same pass, with the station code `PSF` on its signs, hulls and terminals. The package, repository and deployment address keep their earlier names.
+
+The Examiner pass makes the game playable and gives every shop a keeper. A second button on the title view, the Contracts & Claims office and a shared link open it; a visitor who uses none of them downloads nothing more and sees no difference. The player takes a claim at the desk, reads records where the port keeps them, questions parties and keepers, joins body, pass and name in a casebook of five leaves, and files a Finding. A claim saves and resumes, a link carries its seed, there is a claim of the day, and a licence records what was closed. All 32 promenade shops and all 22 Deck 01 shops now have a keeper; the sixteen who were there kept their places and their clothes. A script played four whole claims in a real browser, on desktop, phone and sideways phone viewports and against the production build. Frame time did not move by more than 0.05 ms at five views, and the game's own layer is 3 draw calls. No person has played a claim yet. See [the Examiner's game](docs/examiner-game.md) for how it plays, how it is built, the measurements and what is left.
 
 The imported foreground models are **Animated Robot**, **Scifi Computer**, **Tree Spiral**, and **Cooking Pot** by Quaternius, downloaded from Poly Pizza under CC0. The service unit uses its supplied idle animation. Repeated consoles, plants, and pots share geometry and materials. Selected terminal bodies, planter growth, specimen branches, and cookware proxies are omitted only after their replacement asset loads successfully; otherwise the procedural versions remain available. Creator/source links and exact file inspection records are in [model assets](docs/model-assets.md), [machine-readable metadata](docs/model-assets.json), and the in-app Controls credits link. Run `node scripts/inspect-glb.mjs public/models/poly-pizza/*.glb` to inspect the original files again.
 

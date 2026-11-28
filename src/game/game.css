@@ -3,6 +3,7 @@
 .xr-dialog{--xr-body:#a9c79a;--xr-pass:#9dbdd2;--xr-name:#ecb482;--xr-scene:#d8dccb;--xr-ink:#e9ead9;--xr-soft:#b4c3b6;--xr-panel:#0f1b20;width:780px;padding:26px 30px 0}
 .xr-dialog[open]{display:flex;flex-direction:column;overflow:hidden;height:min(860px,calc(100dvh - 48px));max-height:calc(100dvh - 48px)}
 .xr-desk[open],.xr-person-sheet[open],.xr-place-sheet[open]{height:auto}
+.xr-dialog>.dialog-top,.xr-dialog>.xr-title{flex:none}
 .xr-dialog .dialog-top .eyebrow{font-size:10px;letter-spacing:1.4px}
 .xr-dialog .close-button{min-width:40px;min-height:40px;margin:-8px -10px -8px 0}
 .xr-dialog .xr-title{font-size:34px;margin:14px 0 12px;line-height:1.08;text-wrap:balance}
@@ -201,8 +202,17 @@
   .xr-foot-actions .enter-button{width:100%}
 }
 @media(max-height:520px){
-  .xr-dialog .xr-title{font-size:22px;margin:4px 0 6px}
-  .xr-hud-claim{top:auto;bottom:74px;left:3.5vw}
+  /* A phone held sideways: every sheet takes the whole screen, and its heading gives way to its contents. */
+  .xr-dialog{width:100vw;max-width:100vw;margin:0;border:0;padding:8px max(18px,env(safe-area-inset-right)) 0 max(18px,env(safe-area-inset-left))}
+  .xr-dialog[open],.xr-desk[open],.xr-person-sheet[open],.xr-place-sheet[open]{height:100dvh;max-height:100dvh}
+  .xr-dialog .dialog-top .eyebrow{font-size:8.5px}
+  .xr-dialog .close-button{margin:-6px -8px -10px 0}
+  .xr-dialog .xr-title{font-size:20px;margin:0 0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .xr-tabs{margin-bottom:8px}
+  .xr-tab{min-height:38px;padding:4px 2px}
+  .xr-tray{margin:0 -18px;padding:10px 18px calc(10px + env(safe-area-inset-bottom))}
+  .xr-leaf{padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+  .xr-hud-claim{top:58px;left:auto;right:3.5vw}
   .xr-touch-book{bottom:176px}
   .xr-way{top:52px}
 }
