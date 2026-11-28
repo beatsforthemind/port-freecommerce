@@ -37,7 +37,11 @@
         <p class="eyebrow"><span class="tiny-cross">+</span> CORPORATION RIM · TRANSIT HUB 07</p>
         <h1>EVERYONE<br>IS <span>IN TRANSIT.</span></h1>
         <p class="intro">A thousand destinations. A million passing lives.<br>And somewhere in between, a place to disappear.</p>
-        <button id="enter-button" class="enter-button" disabled><span id="enter-label">INITIALIZING STATION</span><span class="button-arrow">↗</span></button>
+        <div class="arrival-actions">
+          <button id="enter-button" class="enter-button" disabled><span id="enter-label">INITIALIZING STATION</span><span class="button-arrow">↗</span></button>
+          <button id="claim-button" class="enter-button claim-button" disabled aria-describedby="claim-note"><span id="claim-label">TAKE A CLAIM</span><span class="button-arrow">↗</span></button>
+        </div>
+        <p id="claim-note" class="claim-note">OR WORK THE PORT AS AN EXAMINER: ONE CLAIM TO SETTLE, NO CLOCK.</p>
         <p class="entry-note"><span class="keycap">W A S D</span> TO MOVE <span class="note-dot">·</span> MOUSE TO LOOK</p>
       </div>
       <aside class="arrival-location" aria-label="Current station view">
@@ -50,7 +54,7 @@
       <footer class="arrival-footer">
         <span>PORT SUFFERANCE <b> / </b> INDEPENDENT TRADE STATION</span>
         <span class="fan-note">AN UNOFFICIAL MURDERBOT-INSPIRED EXPLORATION</span>
-        <span class="scroll-mark">NO MISSION. JUST EXPLORE. <svg viewBox="0 0 20 20"><path d="M10 3v13m-5-5 5 5 5-5" fill="none" stroke="currentColor"/></svg></span>
+        <span class="scroll-mark">EXPLORE FREELY, OR TAKE A CLAIM. <svg viewBox="0 0 20 20"><path d="M10 3v13m-5-5 5 5 5-5" fill="none" stroke="currentColor"/></svg></span>
       </footer>
     </main>
 

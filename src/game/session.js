@@ -16,7 +16,8 @@ export const SESSION_VERSION = 1;
 export const LEVEL_NAMES = Object.freeze({ easy: 'Plain', standard: 'Contested', hard: 'Tangled' });
 
 const NOTE_LISTS = ['starred', 'struck', 'met', 'read'];
-const emptyNotes = () => ({ starred: [], struck: [], met: [], read: [], guide: null });
+const emptyNotes = () => ({ starred: [], struck: [], met: [], read: [], guide: null, draft: {} });
+const DRAFT_SLOTS = ['body', 'pass', 'name', 'how', 'tie'];
 
 /** A short mark of the station a claim was drawn on. A claim cannot be resumed on another. */
 export function stationMark(manifest) {
@@ -80,6 +81,7 @@ export function createSession({ manifest, storage, clock = () => new Date() }) {
       const ids = new Set([...made.items.map(item => item.id), ...made.cards.map(card => card.id), ...made.bodies, ...made.staff]);
       for (const list of NOTE_LISTS) if (Array.isArray(stored.notes?.[list])) notes[list] = stored.notes[list].filter(id => ids.has(id));
       notes.guide = typeof stored.notes?.guide === 'string' ? stored.notes.guide : null;
+      for (const slot of DRAFT_SLOTS) if (ids.has(stored.notes?.draft?.[slot])) notes.draft[slot] = stored.notes.draft[slot];
     } catch {
       made = state = null; notes = emptyNotes(); daily = null;
       storage.remove(SAVE_KEY);
@@ -154,6 +156,16 @@ export function createSession({ manifest, storage, clock = () => new Date() }) {
     emit([{ type: 'guide', place: notes.guide }]);
   }
 
+  /** Sets one slot of the Finding being drafted (a card id, or null to empty it). Nothing is filed. */
+  function draft(slot, cardId) {
+    if (!made || !DRAFT_SLOTS.includes(slot)) return;
+    const next = { ...notes.draft };
+    if (cardId) next[slot] = cardId; else delete next[slot];
+    notes = { ...notes, draft: next };
+    persist();
+    emit([{ type: 'drafted', slot, card: cardId || null }]);
+  }
+
   /** Puts the open claim away. It stays stored unless `discard` is true, or it is already closed. */
   function setAside({ discard = false } = {}) {
     if (!made) return;
@@ -172,7 +184,7 @@ export function createSession({ manifest, storage, clock = () => new Date() }) {
     get licence() { return licence; },
     /** Whether the day's claim is already on the licence, held or not. */
     dailyDone() { const day = dayOf(clock()); return licence.closed.some(entry => entry.daily === day); },
-    peek, resume, start, dispatch, note, guide, setAside,
+    peek, resume, start, dispatch, note, guide, draft, setAside,
     /** `listener(events)` hears everything that happens. Returns a function that removes it. */
     on(listener) { listeners.add(listener); return () => listeners.delete(listener); },
   };

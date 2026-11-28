@@ -396,6 +396,10 @@ async function init() {
   controls = createFirstPersonControls(camera, canvas, {
     canWalk,
     heightAt:navigation.heightAt,
+    // For scripted checks: the located places, where a figure is, and a way to stand the visitor somewhere.
+    get located() { return world.places; },
+    locate(id) { const out = {}; return world.locate(id, out) ? out : null; },
+    moveTo(position, yaw) { return visit.moveTo(position, yaw); },
     transportAt:escalators.transportAt,
     onLockChange: shell.handleLockChange,
     onInteract: interactions.interact,
@@ -482,6 +486,7 @@ async function init() {
     if (frameCount === 3) {
       shell.markReady();
       $('#enter-button').disabled = false;
+      $('#claim-button').disabled = false;
       $('#enter-label').textContent = 'ENTER THE STATION';
       $('#loading').classList.add('done');
       setTimeout(() => { $('#loading').hidden = true; }, 750);
@@ -503,6 +508,10 @@ async function init() {
     get promenade() { return {stats:structuredClone(station.promenadeStats),shops:station.shops.map(({id,name,type,side,z,width})=>({id,name,type,side,x:side*26.1,y:CONCOURSE_LEVELS[1].height,z,width}))}; },
     canWalk,
     heightAt:navigation.heightAt,
+    // For scripted checks: the located places, where a figure is, and a way to stand the visitor somewhere.
+    get located() { return world.places; },
+    locate(id) { const out = {}; return world.locate(id, out) ? out : null; },
+    moveTo(position, yaw) { return visit.moveTo(position, yaw); },
     get floors(){return navigation.surfaces.map(s=>({...s}));},
   };
 }

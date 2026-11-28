@@ -63,3 +63,12 @@
 .station-map .station-plan-live .plan-lift-label{font-size:4px}
 @media(min-width:701px){.map-dialog .station-plan-live{height:300px;max-height:300px}}
 @media(max-width:700px){.map-dialog .station-map{display:block}.map-dialog .station-plan-live{height:220px;max-height:220px}.deck-filters>span{width:100%;margin:5px 0 0}.deck-transit-list{gap:0 14px}.deck-transit-list strong{font-size:10px}.lift-destinations button{gap:13px}.lift-destinations strong{font-size:13px}.lift-destinations small{font-size:9px}}
+
+/* The second way in: the Examiner's game. The first button is unchanged. */
+.arrival-actions{display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+.claim-button{background:#101c20b3;color:#f0c9a0;border:1px solid var(--amber);padding-top:17px;padding-bottom:17px}
+.claim-button:hover{background:#e5a27326;color:#f6dcbd}
+.claim-note{font-size:8px;letter-spacing:1.1px;color:#b1bdb4;margin:12px 0 0}
+.arrival-actions+.claim-note+.entry-note{margin-top:8px}
+@media(max-width:700px){.claim-button{padding-top:16px;padding-bottom:16px}.claim-note{font-size:7px;letter-spacing:.7px}}
+@media(max-height:520px){.arrival-actions{flex-direction:row;flex-wrap:wrap;gap:8px}.arrival-copy .claim-button{padding-top:11px;padding-bottom:11px}.claim-note{display:none}}
