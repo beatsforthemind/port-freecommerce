@@ -60,17 +60,6 @@ globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 // The residents' walking pace in metres per second (population-timetable.js plays 0.86 at 1.5).
 const PACE = 1.3;
 const STEP = 1;
-// The four public terminals. The Exchange and the docks publish theirs; the other two are
-// placed by main.js, which cannot be loaded here.
-const TERMINALS = [
-  { id: 'terminal-concourse', name: 'Arrivals terminal', x: -10, z: 18, floor: 0 },
-  { id: 'terminal-observation', name: 'Observation terminal', x: 89, z: -20, floor: 2.8 },
-  { id: 'terminal-market', name: 'Exchange terminal', layout: 'market', floor: 0 },
-  { id: 'terminal-docks', name: 'Docks terminal', layout: 'docks', floor: 0 },
-];
-// What each Exchange stall trades in. The stalls themselves, their signs and their keepers
-// come from the market's own layout; only the trade is not published there.
-const STALL_TRADES = { 'stall-salt-static': 'produce', 'stall-hot-noodles': 'food', 'stall-second-orbit': 'salvage', 'stall-after-hours': 'salvage' };
 // The office that licenses the Examiner, by its name on Deck 01.
 const CLAIMS_OFFICE = 'Contracts & Claims';
 
@@ -96,8 +85,8 @@ async function buildWorld() {
   const { ESCALATORS, ESCALATOR_SPEED } = await import(src('escalator-layout.js'));
   const { CONCOURSE_LEVELS, PUBLIC_LIFT_SHAFTS } = await import(src('concourse-levels.js'));
   const { createPopulation } = await import(src('population.js'));
-  const { DECK_SHOPS } = await import(src('deck-shops.js'));
-  const { PROMENADE_SHOPS } = await import(src('promenade-directory.js'));
+  // The naming of places is shared with the running app: src/places.js.
+  const { listPlaces } = await import(src('places.js'));
   const glow = chameleon(), signage = chameleon();
   const station = createStation({ glow, signage });
   const districts = createDistricts({ glow, signage });
@@ -110,73 +99,7 @@ async function buildWorld() {
   for (const [what, list] of [['promenade keepers', station.keepers], ['Exchange stallkeepers', market && market.stallkeepers], ['resident wardrobes', population.wardrobes], ['commuter wardrobes', districts.commuterWardrobes]]) {
     if (!Array.isArray(list) || !list.length) throw new Error(`The station no longer publishes its ${what}.`);
   }
-  return { station, districts, market, navigation, population, sectorAt, ESCALATORS, ESCALATOR_SPEED, CONCOURSE_LEVELS, PUBLIC_LIFT_SHAFTS, DECK_SHOPS, PROMENADE_SHOPS };
-}
-
-// '06–22' is minutes after midnight, open and close; a close before the open runs past midnight.
-function parseHours(text) {
-  if (text == null) return null;
-  if (/^always$/i.test(text)) return 'always';
-  const match = /^(\d{2})\D(\d{2})$/.exec(text);
-  if (!match) throw new Error(`Unreadable opening hours: ${text}`);
-  return [Number(match[1]) * 60, Number(match[2]) * 60];
-}
-const titleCase = text => text.toLowerCase().replace(/(^|[\s-])([a-z])/g, (_all, gap, letter) => gap + letter.toUpperCase());
-const slug = text => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-
-function listPlaces(w) {
-  const nav = w.navigation, places = [];
-  const deckOf = y => w.CONCOURSE_LEVELS.reduce((best, level) => Math.abs(level.height - y) < Math.abs(best.height - y) ? level : best).number;
-  const add = (place, x, z, y) => {
-    if (places.some(other => other.id === place.id)) throw new Error(`Two places share the id ${place.id}`);
-    const sector = w.sectorAt(x, z);
-    places.push({ ...place, sector, deck: sector === 'concourse' ? deckOf(y) : 1, x, z, y });
-  };
-  const deckShops = new Map(w.DECK_SHOPS.map(shop => [shop.name, shop]));
-  const promenadeShops = new Map(w.PROMENADE_SHOPS.map(shop => [shop.name, shop]));
-  const staffed = new Set(w.station.keepers.map(keeper => keeper.id));
-  // A stall's sign is its name; "/ 24" on a sign means it never closes.
-  const stalls = w.market.stallkeepers.map(keeper => {
-    const [sign, suffix] = keeper.stall.split(' / ');
-    if (!STALL_TRADES[keeper.id]) throw new Error(`The Exchange has a stall this script does not know the trade of: ${keeper.id}`);
-    return { id: keeper.id, name: titleCase(sign), trade: STALL_TRADES[keeper.id], hours: suffix === '24' ? 'always' : null, x: keeper.x, z: keeper.z };
-  });
-  const landmarks = [...w.station.landmarks, ...w.districts.layouts.flatMap(layout => layout.landmarks || [])];
-  const notices = [];
-  for (const mark of landmarks) {
-    const y = mark.y ?? nav.heightAt(mark.x, mark.z), title = mark.title, code = mark.code || '';
-    if (promenadeShops.has(title)) {
-      const shop = promenadeShops.get(title);
-      add({ id: shop.id, name: title, kind: 'shop', trade: shop.type, hours: null, staffed: staffed.has(shop.id) }, mark.x, mark.z, y);
-    } else if (deckShops.has(title)) {
-      const shop = deckShops.get(title);
-      add({ id: shop.id, name: title, kind: 'shop', trade: shop.kind, hours: parseHours(shop.hours), staffed: false }, mark.x, mark.z, y);
-    } else if (stalls.some(stall => stall.name === title)) {
-      // The stall is placed below, where its keeper stands; its notice would be a second place of the same name.
-    } else if (/ESCALATOR/.test(code)) {
-      const name = title.replace(/\.$/, '');
-      add({ id: slug(name), name, kind: 'escalator', trade: null, hours: null, staffed: false }, mark.x, mark.z, y);
-    } else if (/^GATE \d+/.test(code)) {
-      const [gate, service] = code.split(' / ');
-      add({ id: slug(gate), name: `${titleCase(gate)}, ${service.toLowerCase()}`, kind: 'gate', trade: null, hours: null, staffed: false }, mark.x, mark.z, y);
-    } else notices.push({ mark, y, name: code ? titleCase(code.split(' / ').pop()) : title });
-  }
-  // A notice is named for where it hangs. Where the same notice hangs on both walls, each says which.
-  for (const { mark, y, name } of notices) {
-    const twin = notices.filter(other => other.name === name).length > 1;
-    const full = twin ? `${name}, ${mark.x < 0 ? 'west' : 'east'}` : name;
-    add({ id: slug(full), name: full, kind: 'public', trade: null, hours: null, staffed: false }, mark.x, mark.z, y);
-  }
-  // A stall is reached at its counter: the nearest public floor to where its keeper stands.
-  for (const stall of stalls) add({ id: stall.id, name: stall.name, kind: 'stall', trade: stall.trade, hours: stall.hours, staffed: true }, stall.x, stall.z, 0);
-  for (const terminal of TERMINALS) {
-    const published = terminal.layout && w.districts.layouts.find(layout => layout.id === terminal.layout).terminal;
-    if (terminal.layout && !published) throw new Error(`The ${terminal.layout} layout no longer publishes its terminal.`);
-    const x = published ? published.x : terminal.x, z = published ? published.z : terminal.z;
-    add({ id: terminal.id, name: terminal.name, kind: 'terminal', trade: null, hours: null, staffed: false }, x, z, nav.heightAt(x, z, terminal.floor));
-  }
-  for (const keeper of w.station.keepers) if (!places.some(place => place.id === keeper.id)) throw new Error(`A keeper stands at a shop with no place: ${keeper.id}`);
-  return places;
+  return { station, districts, market, navigation, population, sectorAt, ESCALATORS, ESCALATOR_SPEED, CONCOURSE_LEVELS, PUBLIC_LIFT_SHAFTS, listPlaces };
 }
 
 // ---------- walking times: a flood over the walkable floors ----------
@@ -305,7 +228,7 @@ function stationName() {
 const started = performance.now();
 const world = await buildWorld();
 const built = performance.now();
-const located = listPlaces(world);
+const located = world.listPlaces(world);
 const { seconds, cells } = walkingSeconds(world, located);
 const { figures, units } = listFigures(world);
 const claims = located.find(place => place.name === CLAIMS_OFFICE);

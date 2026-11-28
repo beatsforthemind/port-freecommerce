@@ -18,6 +18,7 @@ export function createShell({isTouch = false} = {}) {
   const keyHandlers = new Set();
   const wired = new WeakSet();
   const beforeOpen = new WeakMap();
+  const openListeners = new WeakMap();
 
   const element = (target) => typeof target === 'string' ? $(target) : target;
 
@@ -57,6 +58,7 @@ export function createShell({isTouch = false} = {}) {
     releaseMouse();
     closeAllDialogs(false);
     beforeOpen.get(dialog)?.();
+    for (const listener of openListeners.get(dialog) || []) listener(dialog);
     dialog.showModal();
     return true;
   }
@@ -135,6 +137,17 @@ export function createShell({isTouch = false} = {}) {
     closeAllDialogs,
     toggleDialog,
     registerDialog,
+    /**
+     * `listener(dialog)` runs each time the dialog is about to be shown, after its own
+     * `beforeOpen`. For a layer that adds to a dialog it does not own. Returns a function
+     * that removes it.
+     */
+    onDialogOpen(target, listener) {
+      const dialog = element(target);
+      if (!openListeners.has(dialog)) openListeners.set(dialog, new Set());
+      openListeners.get(dialog).add(listener);
+      return () => openListeners.get(dialog)?.delete(listener);
+    },
     releaseMouse,
     resume,
     /** For the controls' `onLockChange`: losing the pointer while exploring pauses the visit. */

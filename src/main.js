@@ -24,6 +24,8 @@ import { createShell } from './app/shell.js';
 import { createInteractions } from './app/interactions.js';
 import { createTerminals } from './app/terminals.js';
 import { storage, STORAGE_KEYS } from './app/storage.js';
+import { locatePlaces } from './places.js';
+import { createExaminerDoor } from './app/examiner-door.js';
 
 const $ = (selector) => document.querySelector(selector);
 const canvas = $('#station');
@@ -67,6 +69,9 @@ let animationFrame;
 let transitTimer;
 let reducedMotion = prefersReducedMotion.matches;
 const visited = new Set();
+// Layers built on the station run once a frame, after the station has moved and before it is drawn.
+const frameListeners = new Set();
+let locatedPlaces = null;
 const colliders = [];
 const effectContext = {reducedMotion};
 const roomAtmospheres = {
@@ -269,7 +274,8 @@ function updateSector(announce = true) {
   }
 }
 
-function beginExploring() {
+/** Enters the station from the title view: at the concourse, or at `at` = `{position: [x, eyeY, z], yaw}`. */
+function beginExploring(at = null) {
   if (!shell.ready) return;
   clearTimeout(transitTimer);
   $('#transition').classList.remove('active');
@@ -279,7 +285,8 @@ function beginExploring() {
   document.body.classList.add('exploring');
   $('#arrival').hidden = true;
   $('#exploration').hidden = false;
-  controls.teleport(sectors.concourse.position, 0);
+  if (at?.position) controls.teleport(at.position, at.yaw || 0);
+  else controls.teleport(sectors.concourse.position, 0);
   controls.requestLock();
   updateSector(false);
   updateNearbyInteractable();
@@ -463,6 +470,7 @@ async function init() {
     lighting.update(dt,shell.mode==='arrival'?'concourse':activeSector||'concourse',effectContext.concourseSeen);
     glowLayer.update(scene.fog.density);
     terminals.update(elapsed, camera, reducedMotion);
+    for (const listener of frameListeners) listener(dt, elapsed);
     // Keep station activity advancing while menus use a cheaper background.
     if(shell.mode==='paused'&&now-lastSceneRender<1000/15)return;
     lastSceneRender=now;
@@ -499,7 +507,7 @@ async function init() {
   };
 }
 
-$('#enter-button').addEventListener('click', beginExploring);
+$('#enter-button').addEventListener('click', () => beginExploring());
 $('#home').addEventListener('click', (event) => { event.preventDefault(); if (shell.ready) returnToArrival(); });
 $('#return-button').addEventListener('click', returnToArrival);
 // The map is redrawn around the visitor each time it opens.
@@ -605,7 +613,7 @@ window.addEventListener('pagehide', event => {
 export { shell, interactions, terminals, storage };
 /** Who stands where and what they wear. Its lists are empty until the station is built: await `built`. */
 export const world = {
-  /** Promenade shopkeepers: `{id, side, x, y, z, height, pose, wardrobe}`, `id` being the shop's. */
+  /** Promenade and Deck 01 shopkeepers: `{id, side, x, y, z, height, pose, wardrobe}`, `id` being the shop's. */
   get keepers() { return station?.keepers ?? []; },
   /** Exchange stallkeepers: `{id, stall, index, x, y, z, yaw, height, wardrobe}`. */
   get stallkeepers() { return districts?.layouts.find(layout => layout.id === 'market')?.stallkeepers ?? []; },
@@ -613,6 +621,60 @@ export const world = {
   get residents() { return population?.wardrobes ?? []; },
   /** `{id, wardrobe}` for each concourse commuter. */
   get commuters() { return districts?.commuterWardrobes ?? []; },
+  /**
+   * Every named place, by the ids of the station manifest, with where it is and where a visitor
+   * stands to read it: `{id, name, kind, sector, deck, x, y, z, stand: {x, y, z, yaw}}`. See src/places.js.
+   */
+  get places() {
+    if (!locatedPlaces && station && districts && navigation) locatedPlaces = locatePlaces({navigation, station, districts});
+    return locatedPlaces ?? [];
+  },
+  /**
+   * Writes where a figure is now into `out` as `{x, y, z, yaw, height}`: `y` is the floor under
+   * them and `height` their crown above it. Ids are the manifest's: `resident-N`, `commuter-N`
+   * and `keeper-<place id>`. Returns false for a figure the station does not have.
+   */
+  locate(id, out) {
+    if (id.startsWith('resident-')) return population?.locate(id, out) ?? false;
+    if (id.startsWith('commuter-')) return districts?.locateCommuter(id, out) ?? false;
+    if (!id.startsWith('keeper-')) return false;
+    const place = id.slice(7);
+    const keeper = world.keepers.find(other => other.id === place) || world.stallkeepers.find(other => other.id === place);
+    if (!keeper) return false;
+    out.x = keeper.x; out.y = keeper.y; out.z = keeper.z; out.height = keeper.height;
+    out.yaw = keeper.yaw ?? (keeper.side < 0 ? Math.PI / 2 : -Math.PI / 2);
+    return true;
+  },
+  /** Takes a walking figure (a resident or a commuter) out of today's crowd, or puts them back. */
+  setHidden(id, hidden) {
+    if (id.startsWith('resident-')) return population?.setHidden(id, hidden) ?? false;
+    if (id.startsWith('commuter-')) return districts?.setCommuterHidden(id, hidden) ?? false;
+    return false;
+  },
+  /** `listener(dt, elapsed)` runs once a frame, after the station has moved and before it is drawn. Returns a function that removes it. */
+  onFrame(listener) { frameListeners.add(listener); return () => frameListeners.delete(listener); },
+  get scene() { return scene; },
+  get camera() { return camera; },
+  get controls() { return controls; },
+  get navigation() { return navigation; },
+  get audio() { return audio; },
+  get reducedMotion() { return reducedMotion; },
+  get sector() { return activeSector; },
+  sectorName(id) { return sectors[id]?.name ?? ''; },
+};
+/** Entering and moving about, for a layer that has a reason to place the visitor. */
+export const visit = {
+  begin: beginExploring,
+  /** Stands the visitor at `position` = `[x, eyeY, z]` facing `yaw`. Not during a lift ride or on the title view. */
+  moveTo(position, yaw = 0) {
+    if (!controls || shell.mode === 'arrival' || publicLifts?.riding) return false;
+    controls.teleport(position, yaw);
+    updateSector(false);
+    updateNearbyInteractable();
+    return true;
+  },
 };
 /** Settles when the station is built: with `world`, or with null if it could not be opened. */
 export const built = init().then(() => world, error => { showError(error); return null; });
+// The one door into the Examiner's game. Nothing of the game loads unless a visitor opens it.
+createExaminerDoor({shell, interactions, storage, world, visit, built});

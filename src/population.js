@@ -556,7 +556,7 @@ export function createPopulation({districtLayouts = [], promenadeRoutes = [], na
   /** A visitor cannot walk through someone, but can always step away from them. */
   function obstructs(x, z, feet, fromX, fromZ) {
     for(const a of actors) {
-      if(a.pose==='seated')continue;
+      if(a.pose==='seated'||a.hidden)continue;
       const dx=x-a.x,dz=z-a.z,distance=dx*dx+dz*dz;
       if(distance>.3||Math.abs((a.floor||0)-feet)>1.2)continue;
       const px=fromX-a.x,pz=fromZ-a.z;
@@ -602,6 +602,8 @@ export function createPopulation({districtLayouts = [], promenadeRoutes = [], na
       // A walker who stops for someone brings their feet together as they slow.
       const gait = a.journey?Math.sin(a.travelDistance*STRIDE+a.phase)*a.walkWeight*Math.min(1,a.hold):0;
       a.gait=gait;
+      // A figure a layer above the station has taken out of the crowd is not drawn at all.
+      if (a.hidden) continue;
       if (eye && !visibleFromRoom(a, view, eye.x, eye.z)) continue;
       visibleActors++;
       if(a.pose!=='seated'&&(!context.shadows||!castsRealShadow(a.x,a.z))) {
@@ -696,7 +698,22 @@ export function createPopulation({districtLayouts = [], promenadeRoutes = [], na
     get behavior(){const states={};for(const a of actors){const state=a.state||a.pose||'standing';states[state]=(states[state]||0)+1;}return{scheduledResidents:journeys.length,crossSectorJourneys:14,crossDeckJourneys:2,destinationStops:journeys.reduce((n,p)=>n+p.stops.length,0),invalidRoutes:[...invalidJourneys],states,planner:planner.stats,timetable};},
     get visibleActors(){return visibleActors;}, get submittedTriangles(){return submittedTriangles;}, get detailedActors(){return detailedActors;}});
   group.userData.population = stats;
+  const actorsById=new Map(actors.map(a=>[a.id,a]));
   return {group,update,stats,obstructs,
+    /** Writes where a resident is now into `out` as `{x,y,z,yaw,height}` (y the floor, height the crown above it). False for an unknown id. */
+    locate(id,out){
+      const a=actorsById.get(id);if(!a)return false;
+      out.x=a.x;out.y=a.floor||0;out.z=a.z;out.yaw=a.yaw;out.height=(a.pose==='seated'?1.3:HUMAN_PROFILE.height)*a.scale*a.height;
+      return true;
+    },
+    /** Takes one resident out of the crowd, or puts them back. Their timetable keeps running. */
+    setHidden(id,hidden){
+      const a=actorsById.get(id);if(!a||Boolean(a.hidden)===Boolean(hidden))return Boolean(a);
+      a.hidden=Boolean(hidden);
+      // Redraw even where reduced motion would have kept the last frame.
+      lastCameraX=Infinity;
+      return true;
+    },
     // What each human resident wears, by the same id as the behaviour snapshot. Service units wear nothing.
     get wardrobes(){return actors.filter(a=>a.wardrobe).map(a=>({id:a.id,wardrobe:a.wardrobe}));},
     get behaviorSnapshot(){return actors.map(a=>({id:a.id,journeyId:a.journey?.id||null,role:a.role||(a.pose==='seated'?'reader':a.pose==='talking'?'conversation partner':'local visitor'),state:a.state||a.pose||'standing',intent:a.intent||(a.pose==='seated'?'Reading while waiting':a.pose==='talking'?'Talking with a companion':'Looking over the nearby display'),x:a.x,z:a.z,floor:a.floor||0,yaw:a.yaw,speed:a.journey?a.speed*CROWD_PACE*a.hold:0,cruiseSpeed:(a.journey?.speed||0)*CROWD_PACE,gait:a.gait||0,walkWeight:a.walkWeight||0,travelDistance:a.travelDistance||0,cycleDuration:a.journey?.duration||0,localTime:a.localTime||0,goal:a.goal?{x:a.goal.point[0],z:a.goal.point[1],intent:a.goal.intent,facing:a.goal.facing}:null}));},

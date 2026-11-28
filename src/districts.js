@@ -234,6 +234,9 @@ export function createDistricts({glow = null, signage = null} = {}) {
   // then win the time back. `lag` is timetable seconds; `hold` is their pace.
   const lag=new Float32Array(crowdCount),hold=new Float32Array(crowdCount).fill(1),waited=new Float32Array(crowdCount),ignore=new Float32Array(crowdCount);
   const probe={};
+  // Commuters a layer above the station has taken out of the crowd, by index.
+  const hiddenCommuters=new Set();
+  const commuterIndex=id=>{const match=/^commuter-(\d+)$/.exec(id),index=match?Number(match[1]):-1;return index>=0&&index<crowdCount?index:-1;};
   function yieldPace(i,record,visitor,dt) {
     let blocked=false;
     if(visitor&&record.speed>.1&&ignore[i]<=0&&visitor.y<3.2) {
@@ -257,6 +260,7 @@ export function createDistricts({glow = null, signage = null} = {}) {
     if(Math.abs(feet)>1.2||Math.abs(x)>31||z<-126||z>93)return false;
     const clock=motionTime*CROWD_PACE;
     for(let i=0;i<crowdCount;i++) {
+      if(hiddenCommuters.has(i))continue;
       commuterBehavior.sample(i,clock-lag[i],probe);
       const dx=x-probe.x,dz=z-probe.z,distance=dx*dx+dz*dz;
       if(distance>.3)continue;
@@ -306,8 +310,8 @@ export function createDistricts({glow = null, signage = null} = {}) {
       const commuter=commuterBehavior.records[i];
       yieldPace(i,commuter,visitor,elapsed*CROWD_PACE);
       commuterBehavior.sample(i,time*CROWD_PACE-lag[i]);
-      const x=commuter.x,z=commuter.z;
-      if(!context.shadows)contact.add(x,0,z,commuter.yaw);
+      const x=commuter.x,z=commuter.z,shown=!hiddenCommuters.has(i);
+      if(!context.shadows&&shown)contact.add(x,0,z,commuter.yaw);
       const phase=commuter.gait,motion=smoothWalk(commuter.speed/commuter.cruiseSpeed)*hold[i],gait=Math.sin(phase)*motion,cadence=Math.cos(phase)*motion;
       const stature=.972+(i%5)*.014,breadth=.95+(i%4)*.03;
       let minimumFoot=Infinity;
@@ -323,7 +327,8 @@ export function createDistricts({glow = null, signage = null} = {}) {
         minimumFoot=Math.min(minimumFoot,p.fy-.055*Math.abs(Math.cos(p.foot))-.13*Math.abs(Math.sin(p.foot)));
       }
       const bob=Math.max(0,-minimumFoot*stature)+Math.abs(Math.sin(phase*2))*.003*motion;
-      transform.position.set(x,bob,z);transform.rotation.set(0,commuter.yaw,0);transform.scale.set(breadth,stature,breadth);transform.updateMatrix();actorMatrix.copy(transform.matrix);
+      // A hidden commuter is drawn at no size: every part hangs from this one matrix.
+      transform.position.set(x,bob,z);transform.rotation.set(0,commuter.yaw,0);if(shown)transform.scale.set(breadth,stature,breadth);else transform.scale.set(0,0,0);transform.updateMatrix();actorMatrix.copy(transform.matrix);
       place(bodies,i,0,HUMAN_PROFILE.torsoY,0,...HUMAN_PROFILE.torsoScale);
       place(heads,i,0,HUMAN_PROFILE.headY,0,...HUMAN_PROFILE.headScale);
       const fuller=i%3===1?1.06:1;
@@ -363,6 +368,19 @@ export function createDistricts({glow = null, signage = null} = {}) {
   update(0, 0);
   function smoothWalk(value){const t=Math.max(0,Math.min(1,value));return t*t*(3-2*t);}
   return {group,colliders,layouts,update,obstructs,get behaviorSnapshot(){return commuterBehavior.snapshot(motionTime*CROWD_PACE);},
+    /** Writes where a commuter is now into `out` as `{x,y,z,yaw,height}`. False for an unknown id. */
+    locateCommuter(id,out){
+      const i=commuterIndex(id);if(i<0)return false;
+      commuterBehavior.sample(i,motionTime*CROWD_PACE-lag[i],probe);
+      out.x=probe.x;out.y=0;out.z=probe.z;out.yaw=probe.yaw;out.height=HUMAN_PROFILE.height*(.972+(i%5)*.014);
+      return true;
+    },
+    /** Takes one commuter out of the crowd, or puts them back. The shared timetable keeps running. */
+    setCommuterHidden(id,hidden){
+      const i=commuterIndex(id);if(i<0)return false;
+      if(hiddenCommuters.has(i)!==Boolean(hidden)){if(hidden)hiddenCommuters.add(i);else hiddenCommuters.delete(i);lastCrowdUpdate=-Infinity;}
+      return true;
+    },
     // What each commuter wears, by the same id as the behaviour snapshot.
     get commuterWardrobes(){return commuterWardrobes.map((wardrobe,i)=>({id:commuterBehavior.records[i].id,wardrobe}));},
     dispose(){
