@@ -42,7 +42,7 @@ const shade=(hex,factor)=>`#${scratch.set(hex).multiplyScalar(factor).getHexStri
 export function buildDeckShops({group,box,materials,glow=null,shops=DECK_SHOPS}) {
   // One set of meshes to a wall, so that the frontage behind a visitor is not drawn.
   const kits={[-1]:createShopKit('Deck 01 west shopfronts'),1:createShopKit('Deck 01 east shopfronts')};
-  const m=materials,landmarks=[];
+  const m=materials,landmarks=[],keeperAnchors=[];
   // The window floor, and the back of the display case just in front of the structural wall.
   const F=.75,BACK=31.93;
 
@@ -255,13 +255,15 @@ export function buildDeckShops({group,box,materials,glow=null,shops=DECK_SHOPS})
 
     // Lit glazing spills onto the deck in front of it.
     glow?.pool(side*28.3,0,z-2,2.5,WARM.has(kind)?'#f5dec0':'#cfe0d8',.17,.8,2.6);
+    // The keeper stands on the deck at the north end of the window, clear of the door and of the display.
+    keeperAnchors.push({id:shop.id,type:shop.kind,side,standX:side*30.45,y:0,raise:0,z:z-4.3,face:side<0?Math.PI/2:-Math.PI/2});
     landmarks.push({id:shop.id,x:side*29.2,y:0,z:z+.6,radius:3.3,code:`PSF / DECK 01 / ${side<0?'WEST':'EAST'} FRONTAGE`,
       title:shop.name,hint:`Inspect ${shop.name}`,text:[shop.text]});
   });
 
   const fittings=[kits[-1].build(group),kits[1].build(group)];
   const graphics=createGraphics(group,shops);
-  return {landmarks,stats:{shops:shops.length,kinds:new Set(shops.map(shop=>shop.kind)).size,
+  return {landmarks,keeperAnchors,stats:{shops:shops.length,kinds:new Set(shops.map(shop=>shop.kind)).size,
     drawCalls:fittings[0].drawCalls+fittings[1].drawCalls+1,triangles:fittings[0].triangles+fittings[1].triangles+graphics.triangles,
     textures:1,atlas:graphics.atlas,perFrameUpdates:0}};
 }

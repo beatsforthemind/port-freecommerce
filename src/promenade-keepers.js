@@ -3,16 +3,27 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {createHumanHeadGeometry,createHumanHairGeometry,createHumanTorsoGeometry,createHumanLimbGeometry,HUMAN_PROFILE} from './humanoid.js';
 import {keeperWardrobe} from './data/wardrobe.js';
 
-/** Quiet working poses: sixteen people share one immutable, vertex-colored draw. */
-export function buildPromenadeKeepers({group,anchors=[],height=7.625}) {
-  const selected=[];
+const POSES={food:'serving',noodles:'serving',bar:'serving',sensory:'serving',repair:'adjusting',parts:'adjusting',botany:'adjusting',tailoring:'folding',outfitter:'folding'};
+
+/**
+ * Quiet working poses: every keeper of one deck shares one immutable, vertex-colored draw.
+ *
+ * An anchor is `{id, type, side, z}` with `y` the floor (or `height`), `standX` where they
+ * stand (29.25 m from the centre line if absent), `raise` the step they stand on (0.13 if
+ * absent), `face` and `pose`. Anchors marked `veteran` are the sixteen who stood here before
+ * every shop was staffed: they are placed first, in their old order, so each keeps the
+ * wardrobe they have always worn. `firstIndex` is the wardrobe index of the first keeper.
+ */
+export function buildPromenadeKeepers({group,anchors=[],height=7.625,firstIndex=0,name='Deck 02 / working shopkeepers'}) {
+  const veterans=[];
   for(const side of[-1,1]){
-    const pool=anchors.filter(anchor=>anchor.side===side),seen=new Set(),picks=[];
-    // Represent each trade, then fill remaining places across the retail walk.
+    const pool=anchors.filter(anchor=>anchor.side===side&&anchor.veteran),seen=new Set(),picks=[];
+    // The first sixteen: one of each trade, then the rest of the walk from its far end.
     for(const anchor of pool)if(!seen.has(anchor.type)){seen.add(anchor.type);picks.push(anchor);}
     for(let i=pool.length-1;i>=0&&picks.length<8;i--)if(!picks.includes(pool[i]))picks.push(pool[i]);
-    selected.push(...picks.slice(0,8).sort((a,b)=>a.z-b.z));
+    veterans.push(...picks.slice(0,8).sort((a,b)=>a.z-b.z));
   }
+  const selected=[...veterans,...anchors.filter(anchor=>!veterans.includes(anchor)).sort((a,b)=>a.side-b.side||a.z-b.z)];
   if(!selected.length)return{stats:{keepers:0,keeperDrawCalls:0,keeperTriangles:0,keeperTextures:0,keeperLights:0,keeperPerFrameUpdates:0},placements:[]};
 
   const sources={head:createHumanHeadGeometry(),cap:createHumanHairGeometry(),torso:createHumanTorsoGeometry(),limb:createHumanLimbGeometry(),box:new THREE.BoxGeometry(1,1,1)};
@@ -45,9 +56,10 @@ export function buildPromenadeKeepers({group,anchors=[],height=7.625}) {
     append('limb',color,b.addScaledVector(direction,.04).toArray(),[.086,.125,.05],[0,0,0],rotation);
   }
 
-  selected.forEach((anchor,index)=>{
-    const scale=.97+(index%5)*.015,x=anchor.side*29.25,y=(anchor.y??height)+.13;
-    const pose=anchor.type==='food'?'serving':anchor.type==='repair'?'adjusting':anchor.type==='tailoring'?'folding':'reading';
+  selected.forEach((anchor,position)=>{
+    const index=firstIndex+position;
+    const scale=.97+(index%5)*.015,x=anchor.standX??anchor.side*29.25,y=(anchor.y??height)+(anchor.raise??.13);
+    const pose=anchor.pose??POSES[anchor.type]??'reading';
     // Which garments, in which colours, is decided in the wardrobe.
     const wear=keeperWardrobe(index,{pose}),{coat,skin,trousers}=wear.colours;
     poseCounts[pose]=(poseCounts[pose]||0)+1;
@@ -87,7 +99,7 @@ export function buildPromenadeKeepers({group,anchors=[],height=7.625}) {
 
   const geometry=mergeGeometries(pieces);pieces.forEach(piece=>piece.dispose());Object.values(sources).forEach(source=>source.dispose());
   const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,metalness:.02});
-  const mesh=new THREE.Mesh(geometry,material);mesh.name='Deck 02 / sixteen working stallkeepers';mesh.matrixAutoUpdate=false;group.add(mesh);
+  const mesh=new THREE.Mesh(geometry,material);mesh.name=name;mesh.matrixAutoUpdate=false;group.add(mesh);
   // The station's normal traversal owns the merged geometry and material.
   return{placements,stats:{keepers:selected.length,keeperWest:selected.filter(anchor=>anchor.side<0).length,keeperEast:selected.filter(anchor=>anchor.side>0).length,keeperPoseCounts:poseCounts,keeperDrawCalls:1,keeperTriangles:geometry.attributes.position.count/3,keeperTextures:0,keeperLights:0,keeperPerFrameUpdates:0}};
 }

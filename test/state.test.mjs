@@ -113,7 +113,9 @@ test('a failed filing closes nothing; three are allowed; a Finding that holds en
   assert.deepEqual(types(reduce(made, spent.state, { type: 'file', finding: truth })), ['rejected']);
   // Even then, nothing else closes: records can still be found.
   const open = { ...spent.state, found: initialState(made).found };
-  assert.deepEqual(types(reduce(made, open, { type: 'discover', item: made.items.find(item => item.kind === 'mark').id })), ['found', 'card']);
+  // A record grants a card only if the docket has not granted it already: the claimant's belief may be right.
+  const mark = made.items.find(item => item.kind === 'mark'), inHand = cardsHeld(made, open);
+  assert.deepEqual(types(reduce(made, open, { type: 'discover', item: mark.id })), mark.cards.some(card => !inHand.has(card)) ? ['found', 'card'] : ['found']);
 });
 
 test('a whole case can be played from the docket to a Finding that holds', () => {

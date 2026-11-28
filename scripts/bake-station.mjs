@@ -212,7 +212,7 @@ function listFigures(w) {
   expect('Residents carrying a pack', count('resident', wardrobe => wardrobe.pack), stats.travelPacks);
   expect('Commuters', count('commuter'), w.districts.behaviorSnapshot.length);
   expect('Commuters carrying a pack', count('commuter', wardrobe => wardrobe.pack), w.districts.group.userData.commuters.travelPacks);
-  expect('Promenade keepers', count('keeper'), w.station.promenadeStats.keepers);
+  expect('Shopkeepers', count('keeper'), w.station.promenadeStats.keepers + w.station.stats.deckKeepers.keepers);
   expect('Exchange stallkeepers', count('stallkeeper'), w.market.stats.stallkeepers);
   const units = snapshot.slice(residents).map(actor => ({ id: actor.journeyId || actor.id, role: actor.role }));
   return { figures, units };

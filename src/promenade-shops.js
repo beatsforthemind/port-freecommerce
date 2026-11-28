@@ -27,6 +27,7 @@ export function buildPromenadeShops({group,box,beam,materials,colliders,shops,he
   const kit=createShopKit('Promenade shops');
   const landmarks=[],vendorAnchors=[],typeCounts={};
   let boxInstances=0;
+  // The trades whose keepers stood here before every shop was staffed; they keep their places and their clothes.
   const staffTypes=new Set(['food','repair','tailoring','charts','exchange','pharmacy','luggage']);
   const m=materials;
   // The hull's panel materials carry stencils and vents. Inside a shop the same colours are plain paint.
@@ -141,7 +142,8 @@ export function buildPromenadeShops({group,box,beam,materials,colliders,shops,he
     }else if(type==='botany'){
       counter(m.sage,.82,1.55);
       b(m.dark,30.85,1.80,0,.48,2.75,width-.4);
-      for(const y of[1.15,2.03])b(m.edge,29.95,y,0,2.1,.10,width-.55);
+      // The shelves keep to the back of the bay: the keeper stands between them and the counter.
+      for(const y of[1.15,2.03])b(m.edge,30.42,y,0,1.16,.10,width-.55);
       for(let i=0;i<4;i++){
         const v=-span*.74+i*span*.48,x=i%2?30.25:28.38,y=i%2?2.1:.93;
         cylinder(m.edge,x,y+.13,v,.22,.26,.28);
@@ -280,7 +282,8 @@ export function buildPromenadeShops({group,box,beam,materials,colliders,shops,he
     // All solids live in a guarded retail pocket, never in the promenade route.
     colliders.push({minX:side<0?-31.5:27.1,maxX:side<0?-27.1:31.5,minZ:z-width/2,maxZ:z+width/2,minY:height,maxY:height+4.4});
     landmarks.push({id:shop.id,x:side*25.8,y:height,z,radius:2.35,code:'DECK 02 / INDEPENDENT TRADE',title:shop.name,hint:`Inspect ${shop.name}`,text:shop.description});
-    if(staffTypes.has(type))vendorAnchors.push({id:shop.id,type,side,x:side*29.75,y:height,z:z+width*.17,face:side<0?Math.PI/2:-Math.PI/2});
+    // Every shop has a keeper behind its counter. In a tasting room they stand between two columns.
+    vendorAnchors.push({id:shop.id,type,side,x:side*29.75,y:height,z:z+(type==='sensory'?span*.31:width*.17),face:side<0?Math.PI/2:-Math.PI/2,veteran:staffTypes.has(type)});
   }
 
   // Station traversal owns all appended geometry and shared materials at disposal.

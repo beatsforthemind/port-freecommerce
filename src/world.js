@@ -361,6 +361,9 @@ export function createStation({glow = null, signage = null} = {}) {
   const promenade=buildPromenadeShops({group,box,beam,materials,colliders,shops:PROMENADE_SHOPS,height:PROMENADE_HEIGHT});
   const promenadeSigns=createPromenadeSigns({group,shops:PROMENADE_SHOPS,height:PROMENADE_HEIGHT});
   const keepers=buildPromenadeKeepers({group,anchors:promenade.vendorAnchors,height:PROMENADE_HEIGHT});
+  // Deck 01 shops have no room inside: each keeper stands on the deck in front of the window, and is solid.
+  const deckKeepers=buildPromenadeKeepers({group,anchors:deckShops.keeperAnchors,height:0,firstIndex:keepers.placements.length,name:'Deck 01 / shopkeepers at their fronts'});
+  for(const keeper of deckKeepers.placements)colliders.push({minX:keeper.x-.3,maxX:keeper.x+.3,minZ:keeper.z-.3,maxZ:keeper.z+.3,minY:0,maxY:1.9});
   const shopLandmarks=PROMENADE_SHOPS.map(shop=>({
     id:shop.id,x:shop.side*26.1,y:PROMENADE_HEIGHT,z:shop.z,radius:2.7,
     code:`PSF / DECK 02 / ${shop.side<0?'WEST':'EAST'} TRADE WALK`,
@@ -412,12 +415,12 @@ export function createStation({glow = null, signage = null} = {}) {
   return {
     group, colliders, surfaces:access.surfaces, journeySurfaces:access.journeySurfaces,
     shops:PROMENADE_SHOPS,promenadeStats,
-    // Where the promenade's shopkeepers stand and what they wear; each `id` is its shop's.
-    keepers:keepers.placements,
+    // Where the shopkeepers of Deck 02 and Deck 01 stand and what they wear; each `id` is its shop's.
+    keepers:[...keepers.placements,...deckKeepers.placements],
     landmarks:[...access.landmarks,...shopLandmarks,...deckShops.landmarks], routes:access.routes,
     // Shown once the visitor is inside: on the arrival title it sits behind the copy.
     titleCardHidden:access.titleCardHidden,
-    stats:{...access.stats,promenadeShops:PROMENADE_SHOPS.length,glowFixtures,deckShops:deckShops.stats,sky:sky.stats,boxes:batchCounts},
+    stats:{...access.stats,promenadeShops:PROMENADE_SHOPS.length,glowFixtures,deckShops:deckShops.stats,deckKeepers:deckKeepers.stats,sky:sky.stats,boxes:batchCounts},
     update(dt,_time,context = {}) {
       if (disposed) return;
       // Following the eye is placement, so it continues under reduced motion.
