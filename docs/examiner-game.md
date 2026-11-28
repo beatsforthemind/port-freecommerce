@@ -95,6 +95,10 @@ Both groups are one merged mesh each, built by `buildPromenadeKeepers`. The mani
 
 `npm test` now also runs `node scripts/bake-station.mjs --check`, so a station that has drifted from its manifest fails the tests. The game makes the same comparison when it loads and declines to open on a stale manifest.
 
+## The station's own display on a phone
+
+Phones are a first-class target, and the station's own labels were not readable on one: at 390 px wide the sector line, the three buttons, the sector count and the compass were set at 6 to 7 px, dialog text at 10 to 11 px, and the foot of the title view at 5 px. On a screen up to 700 px wide or 520 px tall they are now 9 to 10 px for labels and 13 to 14 px for reading text. On a phone held sideways the sector name sat under the joystick; it now sits above it. Nothing changes on a desktop.
+
 ## How it is put together
 
 - **Lazy.** `src/main.js` imports `src/app/examiner-door.js` and nothing else of the game. The door imports `src/game/index.js` when it is first used. The case generator, the manifest, the interface and the styles are in that one chunk.

@@ -72,3 +72,46 @@
 .arrival-actions+.claim-note+.entry-note{margin-top:8px}
 @media(max-width:700px){.claim-button{padding-top:16px;padding-bottom:16px}.claim-note{font-size:7px;letter-spacing:.7px}}
 @media(max-height:520px){.arrival-actions{flex-direction:row;flex-wrap:wrap;gap:8px}.arrival-copy .claim-button{padding-top:11px;padding-bottom:11px}.claim-note{display:none}}
+
+/* Phones. The station's own labels were set at 5 to 9 px, which cannot be read in the hand.
+   On a narrow or a short screen they are raised to sizes that can; nothing moves on a desktop. */
+@media(max-width:700px),(max-height:520px){
+  .explore-location .eyebrow{font-size:9px;letter-spacing:1.2px;opacity:.85}
+  .explore-location>span:last-child{font-size:11px}
+  .text-button{font-size:10px;letter-spacing:.9px}
+  .navigation-buttons{max-width:none}
+  .discovery-count{font-size:9px;width:104px}
+  .compass{font-size:10px}
+  .interaction-hint{font-size:13px}
+  .toast{font-size:12px}
+  .ambient-chatter p{font-size:13px}.ambient-chatter>span{font-size:9px}
+  .station-dialog .dialog-top .eyebrow{font-size:10px}
+  .dialog-intro{font-size:13px;line-height:1.75}
+  .controls-list p{font-size:13px}.controls-list b{font-size:11px}
+  .motion-setting,.audio-volume-label{font-size:13px}.audio-note{font-size:12px}.model-credit-note,.audio-settings legend{font-size:11px}
+  .sector-list strong{font-size:14px}.sector-list small,.sector-number{font-size:11px}
+  .terminal-code{font-size:10px}.terminal-dialog p{font-size:14px;line-height:1.8}
+  .deck-filters button{font-size:12px}.deck-filters>span{font-size:10px}
+  .concourse-decks>p{font-size:10px}.deck-transit-list strong{font-size:12px}.deck-transit-list button>span{font-size:11px}
+  .lift-current{font-size:11px}.lift-destinations strong{font-size:14px}.lift-destinations small{font-size:11px}.lift-note{font-size:12px}
+  .return-button{font-size:10px}
+  .station-map>span{font-size:9px}
+}
+@media(max-width:700px){
+  .wordmark{font-size:9px}
+  .arrival-copy .eyebrow{font-size:9px}
+  .intro{font-size:13px;line-height:1.75}
+  .enter-button{font-size:11px}
+  .claim-note,.touch-device .entry-note::after{font-size:9px}
+  .location-rule,.location-coordinates{font-size:9px}.arrival-location h2{font-size:12px}.arrival-location p{font-size:10px}
+  /* One line at the foot of the title view, at a size that can be read. */
+  .arrival-footer,.scroll-mark{font-size:8px}
+  .arrival-footer>span:first-child{display:none}
+}
+/* A phone held sideways: the sector name sat under the joystick. It moves up and the joystick down. */
+@media(max-height:520px){
+  .explore-location{top:56px}
+  .explore-location h2{font-size:22px;margin:2px 0}
+  .touch-device .joystick{bottom:62px}
+  .touch-device .touch-interact{bottom:84px}
+}
