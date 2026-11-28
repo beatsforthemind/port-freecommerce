@@ -57,6 +57,7 @@ export async function createGame({ shell, interactions, storage, world, visit })
     casebook: tab => casebook.open(tab),
     showCard: cardId => casebook.showCard(cardId),
     showPlace: placeId => casebook.showPlace(placeId),
+    showLook: look => casebook.showLook(look),
     desk: () => sheets.openDesk(),
     /** Something was just read or heard. */
     heard(events) {

@@ -1,5 +1,6 @@
 /** Small helpers for building the game's interface, and for drawing a record's words. */
 import { plain, describeLook } from '../../case/index.js';
+import { wears } from '../../case/station.js';
 import { kindLabel, layersOf, trustOf } from '../leads.js';
 
 /**
@@ -41,10 +42,34 @@ export function clockOf(made, minute) {
 /** A card's words, as one string. */
 export const cardText = (ctx, cardId) => plain(ctx.made, ctx.station, ctx.made.cards.find(card => card.id === cardId).label);
 
-/** A short form of a body card: "mauve long coat". The full description is its title. */
+const shortForms = new WeakMap();
+/**
+ * A short form of a body card: "mauve long coat". Where two parties share a colour and cut,
+ * each gains whatever tells them apart ("slate green coverall, a pack"). The full
+ * description is the chip's title.
+ */
 export function bodyShort(ctx, cardId) {
-  const wardrobe = ctx.station.figure(ctx.made.cards.find(card => card.id === cardId).value).wardrobe;
-  return `${wardrobe.colour} ${wardrobe.cut}`;
+  let forms = shortForms.get(ctx.made);
+  if (!forms) {
+    const bodies = ctx.made.bodies.map((figure, i) => ({ id: `b${i}`, wardrobe: ctx.station.figure(figure).wardrobe }));
+    const extras = [w => w.head, w => w.pack ? 'a pack' : 'no pack', w => w.armband === 'none' ? 'no armband' : `${w.armband} armbands`];
+    const words = bodies.map(body => [`${body.wardrobe.colour} ${body.wardrobe.cut}`]);
+    for (const extra of extras) {
+      const labels = words.map(parts => parts.join(', '));
+      bodies.forEach((body, i) => {
+        const same = bodies.filter((_other, j) => j !== i && labels[j] === labels[i]);
+        if (same.some(other => extra(other.wardrobe) !== extra(body.wardrobe))) words[i].push(extra(body.wardrobe));
+      });
+    }
+    forms = new Map(bodies.map((body, i) => [body.id, words[i].join(', ')]));
+    shortForms.set(ctx.made, forms);
+  }
+  return forms.get(cardId) || cardId;
+}
+
+/** The body cards of the parties a partial description fits: every attribute it names is one they wear. */
+export function fitting(ctx, look) {
+  return ctx.made.bodies.map((figure, i) => wears(ctx.station.figure(figure).wardrobe, look) ? `b${i}` : null).filter(Boolean);
 }
 
 /**
@@ -78,7 +103,12 @@ export function segments(ctx, parts) {
     else if (part.pass !== undefined) out.append(chip(ctx, `p${part.pass}`));
     else if (part.name !== undefined) out.append(chip(ctx, `n${part.name}`));
     else if (part.body !== undefined) out.append(chip(ctx, `b${part.body}`, { words: `${part.cap ? 'Party' : 'the party'} in ${describeLook(ctx.station.figure(ctx.made.bodies[part.body]).wardrobe)}` }));
-    else if (part.look !== undefined) { const words = describeLook(part.look); out.append(h('span.xr-look', {}, part.cap ? words.charAt(0).toUpperCase() + words.slice(1) : words)); }
+    else if (part.look !== undefined) {
+      // A description is pressed to see which of the listed parties it fits; the small number says how many.
+      const words = describeLook(part.look), fits = fitting(ctx, part.look).length;
+      out.append(h('button.xr-look', { type: 'button', 'aria-label': `${words}: fits ${fits} of the parties`, onclick: event => { event.stopPropagation(); ctx.onLook?.(part.look); } },
+        part.cap ? words.charAt(0).toUpperCase() + words.slice(1) : words, h('sup.xr-fits', {}, String(fits))));
+    }
     else if (part.card !== undefined) out.append(chip(ctx, part.card));
   }
   return out;

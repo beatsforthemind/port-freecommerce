@@ -18,7 +18,7 @@ export function createSheets({ session, station, manifest, shell, field, actions
   const made = () => session.made, state = () => session.state;
 
   function sheet(className, labelId) {
-    const eyebrow = h('span.eyebrow', {}), title = h('h2.xr-title', { id: labelId }), body = h('div.xr-leaf', {});
+    const eyebrow = h('span.eyebrow', {}), title = h('h2.xr-title', { id: labelId }), body = h('div.xr-leaf', { tabindex: '-1', autofocus: true });
     const dialog = h(`dialog.station-dialog.xr-dialog.${className}`, { 'aria-labelledby': labelId },
       h('div.dialog-top', {}, eyebrow, h('button.close-button', { type: 'button', 'aria-label': 'Close', 'data-close': true }, '×')), title, body);
     document.body.append(dialog);
@@ -28,7 +28,7 @@ export function createSheets({ session, station, manifest, shell, field, actions
   const place = sheet('xr-place-sheet', 'xr-place-title'), person = sheet('xr-person-sheet', 'xr-person-title'), desk = sheet('xr-desk', 'xr-desk-title');
   let current = null, fresh = new Set(), pointer = '', pending = null, deskOptions = {};
 
-  const sheetContext = () => ({ ...context(), onCard: cardId => actions.showCard(cardId), onPlace: placeId => actions.showPlace(placeId) });
+  const sheetContext = () => ({ ...context(), onCard: cardId => actions.showCard(cardId), onPlace: placeId => actions.showPlace(placeId), onLook: look => actions.showLook(look) });
 
   function topicWords(ctx, topic) {
     const subject = topicSubject(ctx.made, topic);

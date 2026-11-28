@@ -6,7 +6,8 @@
 import { FRAMES, TRUST_RULES, SLOTS, FILINGS_ALLOWED, cardsHeld } from '../../case/index.js';
 import { assembled, unlinked, mentions, layersOf, timeOf, placeLeads, peopleLeads } from '../leads.js';
 import { LEVEL_NAMES } from '../session.js';
-import { h, clear, chip, recordCard, cardText, bodyShort, clockOf } from './dom.js';
+import { h, clear, chip, recordCard, cardText, bodyShort, clockOf, fitting } from './dom.js';
+import { describeLook } from '../../case/index.js';
 
 const TABS = [['claim', 'Claim'], ['records', 'Records'], ['parties', 'Parties'], ['finding', 'Finding'], ['leads', 'Leads']];
 const LETTERS = 'ABCDEFGHJK';
@@ -28,7 +29,8 @@ const JOINS = [
 export function createCasebook({ session, station, shell, field, actions }) {
   let tab = 'claim', layer = 'all', aboutCard = null, fromPlace = null, order = 'found', selected = null, tray = null, walkFrom = null, walkTo = null;
   let seenUpTo = 0, notice = '';
-  const body = h('div.xr-leaf', { role: 'tabpanel', tabindex: '-1' });
+  // The leaf takes the focus when the dialog opens, so that no button is ringed before one is wanted.
+  const body = h('div.xr-leaf', { role: 'tabpanel', tabindex: '-1', autofocus: true });
   const tabBar = h('div.xr-tabs', { role: 'tablist', 'aria-label': 'Casebook' });
   const trayBox = h('div.xr-tray', { hidden: true, 'aria-live': 'polite' });
   const title = h('h2.xr-title', { id: 'xr-casebook-title' });
@@ -51,12 +53,13 @@ export function createCasebook({ session, station, shell, field, actions }) {
       badgeOf: id => badges.get(id) || null,
       onCard: cardId => openCardTray(cardId),
       onPlace: placeId => openPlaceTray(placeId),
+      onLook: look => { tray = { look }; selected = null; render(); },
       onStar: (itemId, on) => session.note('starred', itemId, on),
     };
   }
 
   function setTab(next, { focus = false } = {}) {
-    tab = next; tray = null;
+    tab = next; tray = null; notice = '';
     render();
     body.scrollTop = 0;
     if (focus) tabBar.querySelector('[aria-selected="true"]')?.focus();
@@ -90,7 +93,14 @@ export function createCasebook({ session, station, shell, field, actions }) {
     trayBox.hidden = !tray;
     if (!tray) return;
     const close = h('button.xr-tray-close', { type: 'button', 'aria-label': 'Close', onclick: () => { tray = null; selected = null; render(); } }, '×');
-    if (tray.card) {
+    if (tray.look) {
+      const fits = fitting(ctx, tray.look), words = describeLook(tray.look);
+      trayBox.append(close,
+        h('p.xr-tray-kind', {}, 'A description'),
+        h('p.xr-tray-title', {}, words.charAt(0).toUpperCase() + words.slice(1)),
+        h('p.xr-tray-note', {}, fits.length ? `Fits ${fits.length} of the ${ctx.made.parties} parties on the attendance list. A witness names only part of what someone wore.` : 'Fits none of the parties on the attendance list.'),
+        h('div.xr-tray-actions.xr-tray-cards', {}, fits.map(id => chip(ctx, id, { short: true }))));
+    } else if (tray.card) {
       const card = ctx.made.cards.find(other => other.id === tray.card), identity = ['body', 'pass', 'name'].includes(card.kind);
       const naming = ctx.made.items.filter(item => state().found.includes(item.id) && mentions(item).has(card.id)).length;
       const struck = ctx.struck.has(card.id), linked = state().links.some(link => link.includes(card.id));
@@ -269,7 +279,7 @@ export function createCasebook({ session, station, shell, field, actions }) {
         ? `${ctx.made.title} is settled on filing ${state().filings.length} of ${FILINGS_ALLOWED}, with ${state().found.length} of ${ctx.made.items.length} records read. The clerk stamps it and enters it on your licence.`
         : 'Three Findings were filed and none held. The office closes the claim and unseals its own file.'),
       h('h3.xr-pool-head', {}, 'The file, unsealed'),
-      h('p.xr-text', {}, 'It was ', chip(ctx, `b${who.body}`, { words: cardText(ctx, `b${who.body}`).replace(/^Party/, 'the party') }), ', on pass ', chip(ctx, `p${who.pass}`), ', named ', chip(ctx, `n${who.name}`), `. ${frame.slots.how}: `, chip(ctx, truth.finding.how), `. ${frame.slots.tie}: `, chip(ctx, truth.finding.tie), `. The act began at ${clockOf(ctx.made, truth.start)}.`),
+      h('p.xr-text', {}, 'It was the party in ', chip(ctx, `b${who.body}`, { short: true }), ', on pass ', chip(ctx, `p${who.pass}`), ', named ', chip(ctx, `n${who.name}`), `. ${frame.slots.how}: `, chip(ctx, truth.finding.how), `. ${frame.slots.tie}: `, chip(ctx, truth.finding.tie), `. The act began at ${clockOf(ctx.made, truth.start)}.`),
       stays.length ? h('p.xr-text', {}, 'Their shift, as it really went: ', stays.map((stay, i) => [i ? '; ' : '', `${clockOf(ctx.made, stay.from)} to ${clockOf(ctx.made, stay.to)} `, station.place(stay.x).name])) : null,
       Number.isInteger(truth.liar) && truth.liar >= 0 ? h('p.xr-text', {}, 'One other party lied about an errand and had nothing to do with it: ', chip(ctx, `b${truth.who[truth.liar].body}`, { short: true }), '.') : null,
       h('table.xr-truth', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Body'), h('th', {}, 'Pass'), h('th', {}, 'Name'))), h('tbody', {}, truth.who.map(row))),
@@ -351,6 +361,13 @@ export function createCasebook({ session, station, shell, field, actions }) {
     showCard(cardId) {
       if (!session.open) return false;
       aboutCard = cardId; fromPlace = null; layer = 'all'; tab = 'records'; tray = null; selected = null; notice = '';
+      render();
+      return shell.openDialog(dialog);
+    },
+    /** Opens at the parties with one description set out against them. */
+    showLook(look) {
+      if (!session.open) return false;
+      tab = 'parties'; tray = { look }; selected = null; notice = '';
       render();
       return shell.openDialog(dialog);
     },
