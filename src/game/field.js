@@ -30,7 +30,6 @@ export function createField({ session, station, manifest, world, interactions, h
   // What lies at the scene, one marker each, and the parties still to be watched for at a reader.
   let markers = [], watches = [], markersFor = null;
 
-
   function refresh() {
     stale = false;
     active = new Map(); parties = []; rings = [];
@@ -53,7 +52,8 @@ export function createField({ session, station, manifest, world, interactions, h
     markers.forEach((marker, i) => { marker.found = traces[i].found; });
     layer.setMarkers(markers);
     watches = [];
-    for (const entry of active.values()) if (entry.live) for (const watch of liveAt(made, state, entry.id)) if (!watch.found) watches.push({ id: watch.id, figure: watch.figure, place: entry.id, party: made.bodies.indexOf(watch.figure) });
+    // Once a claim is closed nothing more is watched for.
+    if (state.status === 'open') for (const entry of active.values()) if (entry.live) for (const watch of liveAt(made, state, entry.id)) if (!watch.found) watches.push({ id: watch.id, figure: watch.figure, place: entry.id, party: made.bodies.indexOf(watch.figure) });
   }
 
   function entryFor(key, hint, use) {
