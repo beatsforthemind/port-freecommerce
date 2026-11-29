@@ -94,8 +94,12 @@ export async function createGame({ shell, interactions, storage, world, visit })
     async wait(placeId) {
       const due = field.nextAt(placeId);
       shell.closeAllDialogs();
-      if (!due || due.seconds < 6) return;
-      await hud.veil('You wait by the reader.', () => world.wait(due.seconds - 4));
+      if (!due) return;
+      // The party is left a few paces short, to be seen walking up. Where motion is reduced
+      // nobody walks, and the wait ends with them standing in reach.
+      const seconds = world.reducedMotion ? due.seconds + .5 : due.seconds - 4;
+      if (seconds <= 0) return;
+      await hud.veil('You wait by the reader.', () => world.wait(seconds));
       world.controls?.requestLock();
     },
     take(options) {

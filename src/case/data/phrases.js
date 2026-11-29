@@ -54,6 +54,8 @@ export const PHRASES = Object.freeze({
     '{Body}: "One of the other parties was at {place} between {from} and {to}. {Look}. That is all I can say."',
   ],
   said: ['{Body}: "Where I was: {stays}."', '{Body}: "For the record: {stays}."'],
+  // A second account, given when a keeper's denial is put to them. Guilty or not, the words are the same.
+  amend: ['{Body}: "Then I have it wrong. I was at {place} from {from} to {to}, and that is the whole of it."', '{Body}: "The keeper may be right. Put me at {place}, {from} to {to}. I had no reason to mention it."'],
   stay: ['{place} from {from} to {to}', '{place}, {from} to {to}'],
 });
 

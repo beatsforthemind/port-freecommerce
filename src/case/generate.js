@@ -43,7 +43,7 @@ const TILLS = new Set(['shop', 'stall']);
 // The kinds of record a solver reasons from. The rest are statements and the docket.
 const REASONED = new Set(['ping', 'sale', 'served', 'seen', 'unit', 'told', 'duty', 'booking', 'watch', 'glimpse', 'trace', 'mark', 'access', 'tie']);
 const BLURRED = new Set(['served', 'seen', 'unit', 'told']);
-const ORDER = ['claim', 'names', 'passes', 'figures', 'mark', 'glimpse', 'trace', 'access', 'tie', 'booking', 'duty', 'ping', 'sale', 'served', 'seen', 'absent', 'unit', 'watch', 'shy', 'said', 'told'];
+const ORDER = ['claim', 'names', 'passes', 'figures', 'mark', 'glimpse', 'trace', 'access', 'tie', 'booking', 'duty', 'ping', 'sale', 'served', 'seen', 'absent', 'unit', 'watch', 'shy', 'said', 'amend', 'told'];
 // What can be left behind at a scene and still say what its owner wears.
 const LEAVABLE = ['colour', 'armband', 'pack'];
 
@@ -347,6 +347,7 @@ function drawPool(r, station, level, setting, stops, cast, plan, options) {
     person.lie = { x, t1: from, t2: to };
     lies.push({ who: person.b, k, x, t1: from, t2: to });
   });
+  const been = person => new Set(person.stays.map(stay => stay.x));
   people.forEach((person, k) => {
     const told = [];
     if (person.lie) told.push({ ...person.lie });
@@ -361,7 +362,20 @@ function drawPool(r, station, level, setting, stops, cast, plan, options) {
     const distance = stay => person.lie && stay.x === person.lie.x && stay.t1 === person.lie.t1 ? -1 : Math.abs(stay.t1 + stay.t2 - span[0] - span[1]);
     const account = told.sort((a, b) => distance(a) - distance(b) || a.t1 - b.t1).slice(0, 4).sort((a, b) => a.t1 - b.t1);
     person.said = add('said', { s: person.b, stays: account }, k, 'base');
-    if (person.lie) add('absent', { x: person.lie.x, t1: person.lie.t1, t2: person.lie.t2, look: person.mark }, k, 'base', { liar: k });
+    if (!person.lie) return;
+    const denial = add('absent', { x: person.lie.x, t1: person.lie.t1, t2: person.lie.t2, look: person.mark }, k, 'base', { liar: k });
+    // Pressed with the keeper's denial, a party gives a second account in the same words. An
+    // innocent with an errand to hide now says where they were. The one who did it names
+    // somewhere open and unstaffed, where nobody can say otherwise.
+    let second = null;
+    if (person.guilty) {
+      const others = account.filter(stay => stay.x !== person.lie.x || stay.t1 !== person.lie.t1);
+      const walkable = x => others.every(stay => stay.t2 < person.lie.t1 ? person.lie.t1 - stay.t2 >= station.walk(stay.x, x) : stay.t1 - person.lie.t2 >= station.walk(x, stay.x));
+      const open = station.places.filter(place => place.kind === 'public' && place.id !== scene && !been(person).has(place.id)).map(place => place.id);
+      const x = r.pick(open.filter(walkable).length ? open.filter(walkable) : open);
+      second = { x, t1: person.lie.t1, t2: person.lie.t2 };
+    } else second = { x: person.alibi.x, t1: person.alibi.from, t2: person.alibi.to };
+    add('amend', { s: person.b, ...second }, k, 'base', { liar: k, denial });
   });
 
   // Pass layer: tills and readers.
@@ -530,7 +544,8 @@ function reveal(r, station, level, setting, cast, plan, drawn, truth, options) {
   // even odds from none to all, and enough of them are given true records to make it so.
   // Counted as a reader would count it: every record about a party, and every register that lists them.
   const listings = people.map(person => pool.reduce((sum, entry, i) => !shown[i] ? sum : entry.kind === 'access' ? sum + (entry.f.ids.includes(person[entry.f.layer]) ? 1 : 0) : entry.kind === 'tie' ? sum + (entry.f.rows.some(row => row.id === person[entry.f.layer]) ? 1 : 0) : sum, 0));
-  const count = k => listings[k] + pool.reduce((sum, entry, i) => sum + (shown[i] && entry.about === k ? 1 : 0), 0);
+  // A second account and a silent reader follow from having something to hide, and are not paperwork to be evened out.
+  const count = k => listings[k] + pool.reduce((sum, entry, i) => sum + (shown[i] && entry.about === k && entry.kind !== 'amend' && entry.kind !== 'shy' ? 1 : 0), 0);
   const others = r.shuffle(people.map((_person, k) => k).filter(k => k !== plan.culprit));
   const ahead = others.filter(k => count(k) > count(plan.culprit)), behind = others.filter(k => !ahead.includes(k));
   let padded = 0;
@@ -557,7 +572,7 @@ function assemble(seed, level, attempt, station, setting, stops, cast, plan, dra
   const located = pool.map((entry, i) => {
     if (!revealed.shown[i]) return null;
     const f = entry.f;
-    const where = { ping: ['reader', f.x], sale: ['till', f.x], served: ['keeper', f.x], seen: ['keeper', f.x], absent: ['keeper', f.x], unit: ['unit', f.x], glimpse: ['unit', f.x], duty: ['paper', f.x], booking: ['paper', entry.at], watch: ['live', f.x], shy: ['live', f.x], trace: ['trace', entry.at], mark: [f.form === 'sight' ? 'trace' : 'scene', entry.at], access: [f.layer === 'n' ? 'paper' : 'reader', entry.at], tie: [f.layer === 'n' ? 'paper' : 'reader', entry.at], said: ['party', null], told: ['party', null] }[entry.kind];
+    const where = { ping: ['reader', f.x], sale: ['till', f.x], served: ['keeper', f.x], seen: ['keeper', f.x], absent: ['keeper', f.x], unit: ['unit', f.x], glimpse: ['unit', f.x], duty: ['paper', f.x], booking: ['paper', entry.at], watch: ['live', f.x], shy: ['live', f.x], trace: ['trace', entry.at], mark: [f.form === 'sight' ? 'trace' : 'scene', entry.at], access: [f.layer === 'n' ? 'paper' : 'reader', entry.at], tie: [f.layer === 'n' ? 'paper' : 'reader', entry.at], said: ['party', null], amend: ['party', null], told: ['party', null] }[entry.kind];
     const who = where[0] === 'keeper' ? keeper(where[1]) : where[0] === 'party' ? people[cast.order.bodies[f.s]].figure : null;
     const time = f.t ?? f.t1 ?? (f.rows && f.rows[0] && f.rows[0].t) ?? 0;
     return { entry, kind: entry.kind, src: where[0], at: where[1], who, f, time };
@@ -599,6 +614,7 @@ function assemble(seed, level, attempt, station, setting, stops, cast, plan, dra
     item.needs = item.brief ? [] : item.kind === 'served' ? [idOf(entry.sale)]
       : item.kind === 'absent' ? [idOf(people[entry.liar].said)]
         : item.kind === 'told' ? [idOf(people[entry.speaker].said)]
+          : item.kind === 'amend' ? [idOf(people[entry.liar].said), idOf(entry.denial)]
           : item.kind === 'said' ? [figuresItem] : [];
   }
   // Which party each record is really about: for auditing a case, never for the player.

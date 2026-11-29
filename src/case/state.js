@@ -51,13 +51,14 @@ export function liveAt(made, state, placeId) {
  *   sale       a keeper, about one till line (`about` is that record)
  *   visitors   a keeper, about which parties came by
  *   confirm    a keeper, about a party's account (`about` is that record)
+ *   press      a party, with a keeper's denial of their account (`about` is the denial)
  */
 export function availableTopics(made, state, personId) {
   const found = new Set(state.found), asked = new Set(state.asked), topics = new Map();
   for (const item of made.items) {
     if (speakerOf(item) !== personId || !ready(item, found)) continue;
-    const kind = { said: 'account', told: 'others', served: 'sale', seen: 'visitors', absent: 'confirm' }[item.kind];
-    const about = kind === 'sale' || kind === 'confirm' ? item.needs[0] : null;
+    const kind = { said: 'account', told: 'others', served: 'sale', seen: 'visitors', absent: 'confirm', amend: 'press' }[item.kind];
+    const about = kind === 'sale' || kind === 'confirm' ? item.needs[0] : kind === 'press' ? item.needs[1] : null;
     const id = `${personId}/${kind}${about ? `/${about}` : ''}`;
     if (!topics.has(id)) topics.set(id, { id, kind, about, items: [], asked: asked.has(id) });
     topics.get(id).items.push(item.id);

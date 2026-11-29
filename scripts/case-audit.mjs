@@ -108,6 +108,15 @@ export function audit(made, manifest) {
         if ((k !== T.culprit && k !== T.liar) && T.lies.some(lie => lie.body === f.s)) say(item, 'an honest party is recorded as lying');
         break;
       }
+      case 'amend': {
+        // A second account: true of an innocent with an errand to hide, false of the one who did it.
+        const k = who.body[f.s], denial = made.items.find(other => other.id === item.needs[1]);
+        if (k !== T.culprit && k !== T.liar) say(item, 'an honest party gives a second account');
+        if (!denial || denial.kind !== 'absent' || !T.lies.some(lie => lie.body === f.s && lie.x === denial.f.x)) say(item, 'a second account with no denial behind it');
+        if (k === T.liar && !throughout(k, f.x, f.t1, f.t2)) say(item, 'the innocent liar\'s second account is false too');
+        if (k === T.culprit && (sometime(k, f.x, f.t1, f.t2) || station.place(f.x).staffed || f.x === made.scene)) say(item, 'the culprit\'s second account is true, or names a place with a keeper, or the scene');
+        break;
+      }
       case 'mark':
         if (`how:${f.how}` !== finding.how) say(item, 'the scene record names another means');
         if ((f.form === 'sight') !== (item.src === 'trace')) say(item, 'what the fixture shows is filed as paper, or paper as something to be looked at');
@@ -141,6 +150,7 @@ export function audit(made, manifest) {
   }
   if (T.liar >= 0 && !T.lies.some(lie => who.body[lie.body] === T.liar)) say(null, 'the innocent liar tells no lie');
   if (!T.lies.some(lie => who.body[lie.body] === T.culprit)) say(null, 'the culprit gives a true account');
+  for (const lie of T.lies) if (!made.items.some(item => item.kind === 'amend' && item.f.s === lie.body)) say(null, 'a party caught in a lie cannot be pressed');
   // Whoever carried the copy does not say they were where it was read.
   for (const item of made.items) if (item.f.copy) {
     const account = saidBy.get(T.who[T.culprit].body);
@@ -172,7 +182,8 @@ export function paperwork(made) {
   T.who.forEach((person, k) => { who.pass[person.pass] = k; who.name[person.name] = k; who.body[person.body] = k; });
   for (const item of made.items) {
     const f = item.f;
-    if (item.brief) continue;
+    // A second account and a silent reader follow from having something to hide; they are not counted.
+    if (item.brief || item.kind === 'amend' || item.kind === 'shy') continue;
     if (T.about[item.id] !== undefined) counts[T.about[item.id]]++;
     else if (item.kind === 'access') for (const id of f.ids) counts[who[f.layer === 'n' ? 'name' : 'pass'][id]]++;
     else if (item.kind === 'tie') for (const row of f.rows) counts[who[f.layer === 'n' ? 'name' : 'pass'][row.id]]++;

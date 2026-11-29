@@ -1,6 +1,7 @@
 // Plays a whole claim in a real browser, the way a thorough player would, and fails loudly if
 // any step of the game does not work: opting in, taking a claim, reading every record where
-// the port keeps it, asking every question, joining cards, filing, and the verdict.
+// the port keeps it, looking at every marker at the scene, waiting at every reader a party
+// walks past, asking every question, joining cards, filing, and the verdict.
 //
 //   node scripts/play-claim.mjs [--url http://127.0.0.1:5173/] [--phone] [--landscape]
 //                               [--level easy|standard|hard] [--seed N] [--shots DIR] [--wrong]
@@ -77,10 +78,61 @@ try {
   // Walk the claim until nothing is left to read or ask.
   const pending = () => page.evaluate(() => window.stationExperience.examiner.pending);
 
-  let rounds = 0, read = 0, asked = 0, hinted = 0;
+  let rounds = 0, read = 0, asked = 0, hinted = 0, looked = 0, watched = 0, waited = 0;
   for (; rounds < 8; rounds++) {
     const todo = await pending();
-    if (!todo.places.length && !todo.keepers.length && !todo.parties.length) break;
+    if (!todo.places.length && !todo.keepers.length && !todo.parties.length && !todo.markers.length && !todo.readers.length) break;
+    // What lies at the scene: walk up to each marker and look.
+    const scene = (await examiner()).scene;
+    for (const marker of todo.markers) {
+      const from = stand.get(scene).stand, dx = from.x - marker.x, dz = from.z - marker.z, away = Math.hypot(dx, dz) || 1;
+      const at = { x: marker.x + dx / away * .7, y: marker.y, z: marker.z + dz / away * .7, yaw: Math.atan2(dx, dz) };
+      await goTo(at);
+      await page.waitForTimeout(250);
+      let words = await hint();
+      for (const turn of [Math.PI, Math.PI / 2, -Math.PI / 2]) {
+        if (!/party/i.test(words)) break;
+        await goTo({ ...at, yaw: at.yaw + turn });
+        await page.waitForTimeout(250);
+        words = await hint();
+      }
+      if (!new RegExp(`Marker ${marker.number}`).test(words)) fail(`Standing beside marker ${marker.number} at the scene, the game offers "${words}".`);
+      await interact();
+      await page.waitForSelector('.xr-place-sheet[open]', { timeout: 5000 }).catch(() => fail(`Looking at marker ${marker.number} did not open the scene's sheet.`));
+      if (!await page.locator(`.xr-place-sheet .xr-record[data-item="${marker.id}"]`).count()) fail(`Marker ${marker.number} was looked at and its record is not shown.`);
+      looked++;
+      if (looked === 1) await snap('marker-looked-at');
+      await closeDialogs();
+    }
+    // What can only be watched: stand by each reader a party walks past, and wait.
+    for (const id of todo.readers) {
+      for (let turns = 0; turns < 6; turns++) {
+        if (!(await pending()).readers.includes(id)) break;
+        await goTo(stand.get(id).stand);
+        await page.waitForTimeout(250);
+        let words = await hint();
+        for (const turn of [Math.PI, Math.PI / 2, -Math.PI / 2]) {
+          if (!/party|Marker/i.test(words)) break;
+          await goTo({ ...stand.get(id).stand, yaw: stand.get(id).stand.yaw + turn });
+          await page.waitForTimeout(250);
+          words = await hint();
+        }
+        if (!words) fail(`Standing at the reader at ${stand.get(id).name}, nothing of the claim is in reach.`);
+        await interact();
+        await page.waitForSelector('.xr-place-sheet[open]', { timeout: 5000 }).catch(() => fail(`The place sheet did not open at the reader at ${stand.get(id).name} (hint: "${words}").`));
+        if (!await page.locator('.xr-place-sheet .xr-watch-block').count()) fail(`The reader at ${stand.get(id).name} does not say a party can be watched for there.`);
+        if (!watched && !waited) await snap('reader-sheet');
+        const before = (await examiner()).found;
+        const wait = page.locator('.xr-place-sheet [data-wait]');
+        if (await wait.count()) { if (phone) await wait.tap(); else await wait.click(); waited++; } else await closeDialogs();
+        // The party walks into reach within a few seconds of the wait ending.
+        await page.waitForFunction(count => window.stationExperience.examiner.state.found > count, before, { timeout: 45000 })
+          .catch(() => fail(`Waited at the reader at ${stand.get(id).name} and nobody on the attendance list was read.`));
+        watched += (await examiner()).found - before;
+        if (watched === 1) await snap('reader-watched');
+        await closeDialogs();
+      }
+    }
     for (const id of [...new Set([...todo.places, ...todo.keepers])]) {
       await goTo(stand.get(id).stand);
       await page.waitForTimeout(250);
@@ -134,7 +186,7 @@ try {
     }
   }
   state = await examiner();
-  log(`Walked the claim in ${rounds} round(s): ${hinted} places, ${asked} questions; ${state.found} of ${state.total} records in hand.`);
+  log(`Walked the claim in ${rounds} round(s): ${hinted} places, ${asked} questions, ${looked} markers looked at, ${watched} watched at a reader after ${waited} waits; ${state.found} of ${state.total} records in hand.`);
   if (state.found !== state.total) fail(`Only ${state.found} of ${state.total} records could be reached through the station.`);
 
   // Join the three layers of the one who did it, on the parties leaf.

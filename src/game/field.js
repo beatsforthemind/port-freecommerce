@@ -11,7 +11,7 @@ import { CONCOURSE_LEVELS } from '../concourse-levels.js';
 
 const REACH_PLACE = 3.7, REACH_AIMED = 4.6, REACH_NEAR = 2.3, AIM_RANGE = 18, FILE_REACH = 6;
 // A marker is looked at from beside it. A reader is watched from anywhere on its floor within sight of it.
-const REACH_MARKER = 1.9, WATCH_RANGE = 18, WAIT_LIMIT = 900;
+const REACH_MARKER = 1.25, WATCH_RANGE = 18, WAIT_LIMIT = 900;
 // Where the office sets its markers about the point a visitor stands at: metres to the right, metres ahead.
 const MARKER_SPOTS = [[-1.05, .7], [1.05, .7], [0, 1.25], [-1.5, -.2], [1.5, -.2], [-.8, -1.1], [.8, -1.1], [0, -1.4]];
 const SECTOR_WORDS = { concourse: 'the concourse', observation: 'the observation gallery', market: 'the Exchange', docks: 'the transit docks' };
@@ -243,6 +243,8 @@ export function createField({ session, station, manifest, world, interactions, h
       }
       return null;
     },
+    /** True where motion is reduced and the crowd stands still. */
+    get still() { return Boolean(world.reducedMotion); },
     /** The office's markers at the scene: `[{id, number, x, y, z, found}]`. */
     get markers() { if (stale) refresh(); return markers; },
     /** The party the Examiner is looking at, if any. */

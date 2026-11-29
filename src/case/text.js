@@ -116,6 +116,7 @@ export function compose(made, station, r) {
         item.text = fill(say(PHRASES.said), { body: { body: f.s }, stays: listed(stays, '; ') });
         break;
       }
+      case 'amend': item.text = fill(say(PHRASES.amend), { body: { body: f.s }, place: place(f.x), from: time(f.t1), to: time(f.t2) }); break;
       case 'mark': item.text = fill(hows.get(f.how)[f.form], { place: place(made.scene), fixture: scene.fixture }); break;
       case 'access': {
         const ids = f.ids.map(id => f.layer === 'n' ? { name: id } : { pass: id });

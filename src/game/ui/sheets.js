@@ -35,6 +35,7 @@ export function createSheets({ session, station, manifest, shell, field, actions
     const subject = topicSubject(ctx.made, topic);
     if (topic.kind === 'account') return 'Ask where they were last shift';
     if (topic.kind === 'others') return 'Ask who else they saw';
+    if (topic.kind === 'press') return `Put the keeper's denial to them: nobody like them came to ${station.place(subject.f.x).name}`;
     if (topic.kind === 'visitors') return 'Ask which of the parties came by';
     if (topic.kind === 'sale') return `Ask who was served: ${plain(ctx.made, station, subject.text)}`;
     return `Put an account to the keeper: ${bodyShort(ctx, `b${subject.f.s}`)} says they were here`;
@@ -44,6 +45,7 @@ export function createSheets({ session, station, manifest, shell, field, actions
     const subject = topicSubject(ctx.made, topic);
     if (topic.kind === 'account') return 'Asked: where they were last shift';
     if (topic.kind === 'others') return 'Asked: who else they saw';
+    if (topic.kind === 'press') return `Pressed: the keeper at ${station.place(subject.f.x).name} denies their account`;
     if (topic.kind === 'visitors') return 'Asked: which of the parties came by';
     if (topic.kind === 'sale') return `Asked about the sale: ${plain(ctx.made, station, subject.text)}`;
     return `Asked about the account of the party in ${bodyShort(ctx, `b${subject.f.s}`)}`;
@@ -74,6 +76,8 @@ export function createSheets({ session, station, manifest, shell, field, actions
     const traces = tracesAt(ctx.made, state(), id), toLook = traces.filter(trace => !trace.found).length;
     const watches = liveAt(ctx.made, state(), id), toWatch = watches.filter(watch => !watch.found).length;
     const due = toWatch ? field.nextAt(id) : null;
+    // Where motion is reduced nobody walks, so waiting is the only way anyone arrives.
+    const mustWait = Boolean(due) && (due.seconds >= 20 || field.still);
     place.eyebrow.textContent = `${info.kind === 'terminal' ? 'PUBLIC TERMINAL' : info.kind === 'gate' ? 'GATE APPROACH' : office ? 'CLAIMS OFFICE' : 'PORT RECORDS'} / DECK ${String(info.deck).padStart(2, '0')} / ${field.sectorName(info.sector).toUpperCase()}`;
     place.title.textContent = info.name;
     clear(place.body).append(...[
@@ -84,10 +88,10 @@ export function createSheets({ session, station, manifest, shell, field, actions
       toWatch ? h('section.xr-watch-block', {},
         h('h3.xr-pool-head', {}, 'The reader'),
         h('p', {}, `${toWatch === 1 ? 'One party to the claim walks' : `${toWatch} parties to the claim walk`} within reach of this reader today. It reads every pass that comes near it: be here when they pass and you will see which pass is in which hand.`),
-        h('p.xr-watch-due', {}, due ? (due.seconds < 20 ? 'Someone on the attendance list is nearly here.' : `Nobody on the attendance list is near. The next is due in about ${due.seconds < 90 ? 'a minute' : `${Math.round(due.seconds / 60)} minutes`}.`) : 'Nobody on the attendance list is due here for a good while.'),
+        h('p.xr-watch-due', {}, due ? (!mustWait ? 'Someone on the attendance list is nearly here.' : due.seconds < 20 ? 'Someone on the attendance list is close by.' : `Nobody on the attendance list is near. The next is due in about ${due.seconds < 90 ? 'a minute' : `${Math.round(due.seconds / 60)} minutes`}.`) : 'Nobody on the attendance list is due here for a good while.'),
         h('div.xr-foot-actions', {},
-          due && due.seconds >= 20 ? h('button.enter-button', { type: 'button', dataset: { wait: id }, onclick: () => actions.wait(id) }, 'WAIT AND WATCH', h('span', {}, '↗')) : null,
-          h('button.xr-action', { type: 'button', 'data-close': true }, due && due.seconds < 20 ? 'Watch the reader' : 'Stand and watch without waiting'))) : null,
+          mustWait ? h('button.enter-button', { type: 'button', dataset: { wait: id }, onclick: () => actions.wait(id) }, 'WAIT AND WATCH', h('span', {}, '↗')) : null,
+          h('button.xr-action', { type: 'button', 'data-close': true }, due && !mustWait ? 'Watch the reader' : 'Stand and watch without waiting'))) : null,
       newly.length ? h('h3.xr-pool-head', {}, `Read here just now · ${newly.length}`) : null,
       newly.length ? h('div.xr-records', {}, newly.map(item => recordCard(ctx, item, { fresh: true }))) : null,
       !here.length && !speaks && !toLook && !toWatch ? h('p.xr-empty', {}, 'The port holds nothing here that bears on this claim.') : null,

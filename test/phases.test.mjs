@@ -2,7 +2,7 @@
 // copied pass, and what is watched at a reader today.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generateCase, check, possibleFindings, playerView, initialState, reduce, availableAt, tracesAt, liveAt, plain, stationOf, TRUST_RULES, LEVELS as LEVEL_TABLE } from '../src/case/index.js';
+import { generateCase, check, possibleFindings, playerView, initialState, reduce, availableAt, availableTopics, tracesAt, liveAt, plain, stationOf, TRUST_RULES, LEVELS as LEVEL_TABLE } from '../src/case/index.js';
 import { placeLeads, layersOf, trustOf, kindLabel, standing } from '../src/game/leads.js';
 import { manifest, LEVELS, without } from './helpers.mjs';
 
@@ -138,4 +138,31 @@ test('a reader watch that joins the wrong pass to a body leaves the truth out', 
   const watch = view.items.find(item => item.kind === 'watch'), culprit = made.truth.who[made.truth.culprit];
   const wrong = { ...view, items: view.items.map(item => item === watch ? { ...item, f: { ...item.f, b: culprit.body } } : item) };
   assert.ok(!possibleFindings(wrong, manifest).findings.some(finding => asCards(finding).pass === made.truth.finding.pass && asCards(finding).body === made.truth.finding.body));
+});
+
+test('a party whose account a keeper denies can be pressed, and only a record tells the two second accounts apart', () => {
+  const made = first('standard', candidate => candidate.truth.liar >= 0), T = made.truth;
+  const amends = made.items.filter(item => item.kind === 'amend');
+  assert.equal(amends.length, 2, 'the one who did it and the innocent with an errand to hide');
+  let state = initialState(made);
+  for (const amend of amends) {
+    const figure = made.bodies[amend.f.s], k = T.who.findIndex(person => person.body === amend.f.s);
+    const [account, denial] = amend.needs.map(id => made.items.find(item => item.id === id));
+    assert.deepEqual([account.kind, denial.kind], ['said', 'absent']);
+    // Nothing to press them with until the account and the keeper's denial are both in hand.
+    assert.ok(!availableTopics(made, state, figure).some(topic => topic.kind === 'press'));
+    const withAccount = reduce(made, state, { type: 'ask', person: figure, topic: `${figure}/account` }).state;
+    assert.ok(!availableTopics(made, withAccount, figure).some(topic => topic.kind === 'press'));
+    const withDenial = reduce(made, withAccount, { type: 'ask', person: denial.who, topic: `${denial.who}/confirm/${account.id}` }).state;
+    const press = availableTopics(made, withDenial, figure).find(topic => topic.kind === 'press');
+    assert.deepEqual(press.items, [amend.id]);
+    assert.equal(press.about, denial.id);
+    const there = T.stays[k].some(stay => stay.x === amend.f.x && stay.from <= amend.f.t2 && stay.to >= amend.f.t1);
+    assert.equal(there, k === T.liar, 'the innocent now tells the truth, and the one who did it does not');
+    if (k === T.culprit) assert.equal(station.place(amend.f.x).staffed, false, 'nobody stands where the culprit now says they were');
+    assert.equal(trustOf(amend, made).level, 'none');
+    assert.match(plain(made, station, amend.text), /Then I have it wrong|The keeper may be right/);
+  }
+  // The second accounts are said, not shown: the case reads the same without them.
+  assert.deepEqual(possibleFindings(without(playerView(made), item => item.kind === 'amend'), manifest).findings.map(asCards), [T.finding]);
 });

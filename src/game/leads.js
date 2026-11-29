@@ -12,7 +12,7 @@ const speakerOf = item => item.src === 'party' || item.src === 'keeper' ? item.w
 export function layersOf(item) {
   switch (item.kind) {
     case 'ping': case 'sale': return ['pass'];
-    case 'served': case 'seen': case 'unit': case 'glimpse': case 'said': case 'told': case 'absent': return ['body'];
+    case 'served': case 'seen': case 'unit': case 'glimpse': case 'said': case 'amend': case 'told': case 'absent': return ['body'];
     case 'duty': return ['name'];
     case 'booking': return ['name', 'pass'];
     case 'watch': return ['pass', 'body'];
@@ -28,7 +28,7 @@ const KIND_LABELS = {
   claim: 'The claim', names: 'Parties named', passes: 'Pass summary', figures: 'Attendance',
   ping: 'Reader', sale: 'Till', served: 'Keeper, on a sale', seen: 'Keeper, on visitors', absent: 'Keeper, on an account',
   unit: 'Service unit log', glimpse: 'Unit log at the scene', duty: 'Duty sheet', booking: 'Register', watch: 'Reader watch',
-  access: 'Access register', tie: 'Register', mark: 'At the scene', said: 'Party, own account', told: 'Party, about another',
+  access: 'Access register', tie: 'Register', mark: 'At the scene', said: 'Party, own account', amend: 'Party, second account', told: 'Party, about another',
 };
 /** A short name for the kind of record, as a heading. */
 export function kindLabel(item) {
@@ -45,6 +45,7 @@ export function kindLabel(item) {
  */
 export function trustOf(item, made = null) {
   if (item.kind === 'said') return { rule: 3, level: 'none', words: 'Their own account. It proves nothing.' };
+  if (item.kind === 'amend') return { rule: 3, level: 'none', words: 'Their own account, given a second time. It proves nothing until a record bears it out.' };
   if (item.kind === 'told') return { rule: 4, level: 'weak', words: 'Holds, unless the speaker is the one who did it.' };
   if (item.kind === 'shy') return { rule: 10, level: 'none', words: 'Seen with your own eyes. Going unread means something to hide, and proves nothing more.' };
   if (item.kind === 'watch') return { rule: 10, level: 'true', words: 'Seen with your own eyes: that pass was in that hand.' };
