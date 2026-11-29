@@ -1,54 +1,52 @@
-node scripts/verify-cases.mjs 2000   (28 November 2026, Apple M1 Pro, Node 25, 58 staffed places)
-
 
 EASY  4 parties, 0 innocent liars, 2000 seeds
   generated 2000/2000; attempts mean 1.00, worst 1; rejected attempts {}
-  time per case: mean 1.7 ms, median 1.6, p99 3.6, worst 21.3; checker alone mean 0.6 ms over 1.0 worlds
-  same bytes twice 2000/2000; checker passes and agrees with the truth 2000/2000; solver proves 2000/2000
-  true to its own truth and to the station 2000/2000; wording clean 2000/2000; lies caught, placed and cleared 2000/2000; save restores 2000/2000
-  a round of every place that holds a record: mean 3.9 minutes of walking at the visitor's pace
-  records mean 36.1 at 11.1 places; withdrawn 0.0, blurred 0.0 per case
-  descriptions 9.6 per case, of which 1.6 fit more than one party
-  frames {"killing":960,"theft":1040}; scenes {"gate":487,"locker":317,"shop":360,"stall":363,"walk":473}; means 10 kinds
-  how innocents are planned out {"look":2991,"tie":3002,"access":2955,"duty":1623,"pass":1584,"body":1575}
-  deduction shapes 219; the commonest covers 2.1% (limit 20%)
-  culprit's place in the body list [465,504,547,484]  chi-square 7.4 (limit 16.27)
-  culprit's place in the pass list [502,505,505,488]  chi-square 0.4 (limit 16.27)
-  culprit's place in the name list [498,524,471,507]  chi-square 2.9 (limit 16.27)
-  culprit has uniquely the most paperwork in 8.3%, uniquely the least in 27.0% (even odds 25.0%, limit 37.5%); mean rank 1.27 of 0 to 3
-
-STANDARD  5 parties, 1 innocent liar, 2000 seeds
-  generated 2000/2000; attempts mean 1.00, worst 2; rejected attempts {"fragile":3}
-  time per case: mean 8.7 ms, median 8.2, p99 19.5, worst 72.0; checker alone mean 1.2 ms over 2.4 worlds
+  time per case: mean 1.8 ms, median 1.7, p99 3.9, worst 12.2; checker alone mean 0.7 ms over 1.0 worlds
   same bytes twice 2000/2000; checker passes and agrees with the truth 2000/2000; solver proves 2000/2000
   true to its own truth and to the station 2000/2000; wording clean 2000/2000; lies caught, placed and cleared 2000/2000; save restores 2000/2000
   a round of every place that holds a record: mean 4.1 minutes of walking at the visitor's pace
-  records mean 42.6 at 11.7 places; withdrawn 5.5, blurred 0.3 per case
-  descriptions 13.3 per case, of which 3.8 fit more than one party
-  frames {"theft":987,"killing":1013}; scenes {"locker":345,"walk":524,"gate":489,"stall":322,"shop":320}; means 10 kinds
-  how innocents are planned out {"access":4016,"tie":4525,"body":2789,"look":3013,"pass":2799,"duty":1661}
-  deduction shapes 726; the commonest covers 0.6% (limit 20%)
-  culprit's place in the body list [391,427,408,387,387]  chi-square 3.0 (limit 18.47)
-  culprit's place in the pass list [413,405,413,383,386]  chi-square 2.1 (limit 18.47)
-  culprit's place in the name list [404,389,430,382,395]  chi-square 3.5 (limit 18.47)
-  culprit has uniquely the most paperwork in 6.9%, uniquely the least in 20.4% (even odds 20.0%, limit 30.0%); mean rank 1.75 of 0 to 4
+  records mean 38.1 at 11.7 places; withdrawn 0.0, blurred 0.0 per case
+  descriptions 8.7 per case, of which 1.7 fit more than one party
+  frames {"killing":1040,"theft":960}; scenes {"walk":533,"shop":331,"locker":323,"gate":507,"stall":306}; means 10 kinds
+  how innocents are planned out {"look":2972,"tie":2998,"access":2979,"body":1391,"duty":1380,"pass":1475,"trace":1572}
+  deduction shapes 501; the commonest covers 1.6% (limit 20%)
+  culprit's place in the body list [529,491,484,496]  chi-square 2.4 (limit 16.27)
+  culprit's place in the pass list [476,494,509,521]  chi-square 2.3 (limit 16.27)
+  culprit's place in the name list [493,541,493,473]  chi-square 5.0 (limit 16.27)
+  culprit has uniquely the most paperwork in 11.3%, uniquely the least in 25.5% (even odds 25.0%, limit 37.5%); mean rank 1.35 of 0 to 3
 
-HARD  6 parties, 1 innocent liar, 2000 seeds
-  generated 2000/2000; attempts mean 1.00, worst 2; rejected attempts {"fragile":7}
-  time per case: mean 22.1 ms, median 19.2, p99 71.5, worst 119.6; checker alone mean 4.3 ms over 14.5 worlds
+STANDARD  5 parties, 1 innocent liar, 2000 seeds
+  generated 2000/2000; attempts mean 1.00, worst 2; rejected attempts {"fragile":1}
+  time per case: mean 10.7 ms, median 10.1, p99 23.5, worst 73.8; checker alone mean 1.5 ms over 3.8 worlds
   same bytes twice 2000/2000; checker passes and agrees with the truth 2000/2000; solver proves 2000/2000
   true to its own truth and to the station 2000/2000; wording clean 2000/2000; lies caught, placed and cleared 2000/2000; save restores 2000/2000
-  a round of every place that holds a record: mean 4.2 minutes of walking at the visitor's pace
-  records mean 50.6 at 11.9 places; withdrawn 8.4, blurred 0.6 per case
-  descriptions 17.8 per case, of which 6.4 fit more than one party
-  frames {"killing":982,"theft":1018}; scenes {"gate":479,"locker":316,"stall":343,"walk":503,"shop":359}; means 10 kinds
-  how innocents are planned out {"access":4977,"tie":5913,"pass":3411,"body":3347,"look":3036,"duty":2285}
-  deduction shapes 1063; the commonest covers 0.6% (limit 20%)
-  culprit's place in the body list [312,329,359,317,368,315]  chi-square 8.8 (limit 20.52)
-  culprit's place in the pass list [323,335,342,335,335,330]  chi-square 0.6 (limit 20.52)
-  culprit's place in the name list [330,340,355,326,320,329]  chi-square 2.3 (limit 20.52)
-  culprit has uniquely the most paperwork in 7.0%, uniquely the least in 16.4% (even odds 16.7%, limit 25.0%); mean rank 2.24 of 0 to 5
+  a round of every place that holds a record: mean 4.3 minutes of walking at the visitor's pace
+  records mean 46.0 at 12.5 places; withdrawn 7.7, blurred 0.2 per case
+  descriptions 12.8 per case, of which 3.9 fit more than one party
+  frames {"theft":991,"killing":1009}; scenes {"shop":341,"stall":332,"gate":517,"walk":492,"locker":318}; means 10 kinds
+  how innocents are planned out {"look":2968,"tie":4510,"pass":2358,"access":4015,"body":2385,"copied":1025,"trace":2840,"duty":1281}
+  deduction shapes 1694; the commonest covers 0.3% (limit 20%)
+  culprit's place in the body list [362,420,396,396,426]  chi-square 6.4 (limit 18.47)
+  culprit's place in the pass list [434,389,400,375,402]  chi-square 4.8 (limit 18.47)
+  culprit's place in the name list [398,420,407,395,380]  chi-square 2.2 (limit 18.47)
+  culprit has uniquely the most paperwork in 13.1%, uniquely the least in 19.8% (even odds 20.0%, limit 30.0%); mean rank 1.88 of 0 to 4
 
-src/case: 14 files, 109.0 kB as written, 34.2 kB gzipped (unminified); station manifest 62.4 kB, 11.1 kB gzipped
+HARD  6 parties, 1 innocent liar, 2000 seeds
+  generated 2000/2000; attempts mean 1.00, worst 2; rejected attempts {"fragile":5}
+  time per case: mean 21.7 ms, median 19.0, p99 69.3, worst 162.0; checker alone mean 4.2 ms over 15.2 worlds
+  same bytes twice 2000/2000; checker passes and agrees with the truth 2000/2000; solver proves 2000/2000
+  true to its own truth and to the station 2000/2000; wording clean 2000/2000; lies caught, placed and cleared 2000/2000; save restores 2000/2000
+  a round of every place that holds a record: mean 4.5 minutes of walking at the visitor's pace
+  records mean 54.1 at 13.1 places; withdrawn 9.9, blurred 0.4 per case
+  descriptions 16.9 per case, of which 6.4 fit more than one party
+  frames {"killing":981,"theft":1019}; scenes {"gate":476,"shop":339,"stall":334,"locker":346,"walk":505}; means 10 kinds
+  how innocents are planned out {"look":3007,"access":5000,"tie":6091,"pass":2746,"copied":1318,"body":2809,"trace":4126,"duty":1669}
+  deduction shapes 1873; the commonest covers 0.2% (limit 20%)
+  culprit's place in the body list [326,327,325,343,325,354]  chi-square 2.3 (limit 20.52)
+  culprit's place in the pass list [341,321,337,312,336,353]  chi-square 3.2 (limit 20.52)
+  culprit's place in the name list [385,278,345,333,330,329]  chi-square 17.7 (limit 20.52)
+  culprit has uniquely the most paperwork in 9.0%, uniquely the least in 18.1% (even odds 16.7%, limit 25.0%); mean rank 2.32 of 0 to 5
+
+src/case: 14 files, 122.8 kB as written, 37.9 kB gzipped (unminified); station manifest 65.6 kB, 11.4 kB gzipped
 
 verify-cases: all checks passed
