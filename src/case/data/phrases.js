@@ -18,6 +18,8 @@ export const PHRASES = Object.freeze({
   passes: ['READER SUMMARY. Passes of the named parties, one to a party: {list}.', 'PASS SUMMARY, attached by the clerk. One pass to each named party: {list}.'],
   figures: ['NOTICE TO PARTIES. Each named party has been told to remain in public areas. They may be approached: {list}.', 'ATTENDANCE. The named parties are on the port today and may be approached: {list}.'],
   ping: ['{time}  PASS {pass}  READ  {place}', '{time}  {place}  READER  PASS {pass}'],
+  pingCopy: ['{time}  PASS {pass} / ISSUE 2  READ  {place}', '{time}  {place}  READER  PASS {pass} / ISSUE 2'],
+  saleCopy: ['{time}  {place}  TILL  {goods}  PASS {pass} / ISSUE 2', '{time}  SALE  {goods}  PASS {pass} / ISSUE 2  {place}'],
   sale: ['{time}  {place}  TILL  {goods}  PASS {pass}', '{time}  SALE  {goods}  PASS {pass}  {place}'],
   served: [
     'Keeper, {place}: "That sale, between {from} and {to}. {Look}. That is what I noticed."',
@@ -34,7 +36,15 @@ export const PHRASES = Object.freeze({
   ],
   duty: ['DUTY SHEET, {place}. {name}: on post {from} to {to} without relief. Countersigned.', 'POST LOG, {place}. {name} held the post from {from} to {to}. Countersigned at relief.'],
   booking: ['LODGING REGISTER. {name}. Pass of issue: {pass}.', 'PASSAGE LIST. {name}, travelling on pass {pass}.', 'BERTH BOOKING. Name: {name}. Pass: {pass}.'],
-  watch: ['Observed at the {place} reader: pass {pass} printed while {body} stood at the post.'],
+  watch: ['READER WATCH, {place}. Pass {pass} was read as {body} came within reach.', 'WATCHED AT THE READER, {place}. {Body} came within reach and the reader printed pass {pass}.'],
+  shy: ['READER WATCH, {place}. {Body} came within reach. No pass was read.', 'WATCHED AT THE READER, {place}. {Body} walked through its reach and the reader printed nothing.'],
+  // What was left at the scene, by the one thing it shows of whoever left it.
+  trace: Object.freeze({
+    colour: ['A thread of cloth is caught on {fixture}, at hand height. Whoever worked here wore {look}.', 'Caught on {fixture}: a thread of cloth. It came from {look}.'],
+    armband: ['A strip torn from an armband lies under {fixture}. Whoever worked here wore {look}.', 'Under {fixture}: a torn strip of armband. Whoever left it wore {look}.'],
+    pack: ['A strap buckle from a travel pack lies on the deck by {fixture}. Whoever worked here carried {look}.', 'On the deck by {fixture}: a buckle off a pack strap. Whoever left it carried {look}.'],
+  }),
+  card: ['A pass card, snapped in two, lies in the waste slot by {fixture}. It is printed {pass} / ISSUE 2. The port issued that pass once.', 'In the waste slot by {fixture}: two halves of a pass card, printed {pass} / ISSUE 2. The port never issued a second.'],
   absent: [
     'Keeper, {place}: "Between {from} and {to}? No. Nobody like that came to this counter. {Look}: I would have noticed."',
     'Keeper, {place}: "Not here, not from {from} to {to}. {Look}? No one like that."',

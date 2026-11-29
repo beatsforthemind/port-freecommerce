@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generateCase, initialState, reduce, availableTopics, availableAt, evaluate, cardsHeld, save, load, FILINGS_ALLOWED, SLOTS } from '../src/case/index.js';
+import { generateCase, initialState, reduce, availableTopics, availableAt, tracesAt, liveAt, evaluate, cardsHeld, save, load, FILINGS_ALLOWED, SLOTS } from '../src/case/index.js';
 import { manifest, everythingFound, frozen } from './helpers.mjs';
 
 // A standard case that has every kind of record these tests ask for.
@@ -123,6 +123,8 @@ test('a whole case can be played from the docket to a Finding that holds', () =>
   const people = [...new Set(made.items.map(item => item.who).filter(Boolean))], places = [...new Set(made.items.map(item => item.at).filter(Boolean))];
   for (let round = 0; round < 6; round++) {
     for (const place of places) for (const id of availableAt(made, state, place)) state = reduce(made, state, { type: 'discover', item: id }).state;
+    // What lies at the scene is looked at, and a party is watched for at a reader.
+    for (const place of places) for (const entry of [...tracesAt(made, state, place), ...liveAt(made, state, place)]) if (!entry.found) state = reduce(made, state, { type: 'discover', item: entry.id }).state;
     for (const person of people) for (const topic of availableTopics(made, state, person)) if (!topic.asked) state = reduce(made, state, { type: 'ask', person, topic: topic.id }).state;
   }
   assert.equal(state.found.length, made.items.length, 'every record can be reached by playing');

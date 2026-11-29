@@ -90,6 +90,14 @@ export async function createGame({ shell, interactions, storage, world, visit })
       shell.closeAllDialogs();
       shell.toast(open ? `${title.toUpperCase()} SET ASIDE / It waits for you at Contracts & Claims.` : 'CONTRACTS & CLAIMS / The claim is closed.');
     },
+    /** Stands by a reader until the next party due there is nearly in reach. The crowd's day moves on; nothing else does. */
+    async wait(placeId) {
+      const due = field.nextAt(placeId);
+      shell.closeAllDialogs();
+      if (!due || due.seconds < 6) return;
+      await hud.veil('You wait by the reader.', () => world.wait(due.seconds - 4));
+      world.controls?.requestLock();
+    },
     take(options) {
       if (options.resume) { if (!session.resume()) { sheets.openDesk({ message: 'The clerk cannot find that claim. It was drawn on an older register and has been closed.' }); return; } }
       else session.start(options);
@@ -100,7 +108,20 @@ export async function createGame({ shell, interactions, storage, world, visit })
     },
   };
 
-  field = createField({ session, station, manifest, world, interactions, hud, layer, open: { place: (id, about) => sheets.openPlace(id, about), person: figure => sheets.openPerson(figure) } });
+  field = createField({ session, station, manifest, world, interactions, hud, layer, open: {
+    place: (id, about) => sheets.openPlace(id, about),
+    person: figure => sheets.openPerson(figure),
+    // A marker looked at: the scene's sheet opens with what lay there.
+    trace: (itemId, placeId) => sheets.openPlace(placeId, (interactions.get(placeId)?.text || []).map(text => String(text).replace(/<[^>]+>/g, '').replace(/&amp;/g, '&')), itemId),
+    // A party walked within reach of a reader while the Examiner watched.
+    watched(itemId) {
+      const events = session.dispatch({ type: 'discover', item: itemId });
+      if (!events.some(event => event.type === 'found')) return;
+      const item = session.made.items.find(other => other.id === itemId);
+      cues.play('paper');
+      shell.toast(`${item.kind === 'shy' ? 'THE READER STAYS SILENT' : 'THE READER PRINTS'} / ${plain(session.made, station, item.text)}`);
+    },
+  } });
   casebook = createCasebook({ session, station, shell, field, actions });
   sheets = createSheets({ session, station, manifest, shell, field, actions, context: () => casebook.context() });
   const mapMarks = createMapMarks({ session, shell, field, world });
@@ -132,9 +153,12 @@ export async function createGame({ shell, interactions, storage, world, visit })
     session,
     /** What is still to read and to ask: place ids, keepers' place ids, and parties' figure ids. */
     get pending() {
-      if (!session.open) return { places: [], keepers: [], parties: [] };
+      if (!session.open) return { places: [], keepers: [], parties: [], markers: [], readers: [] };
       const people = peopleLeads(session.made, session.state).filter(row => row.open);
       return {
+        // Markers at the scene not yet looked at, with where each stands, and readers with a party still to watch for.
+        markers: field.markers.filter(marker => !marker.found).map(marker => ({ id: marker.id, number: marker.number, x: marker.x, y: marker.y, z: marker.z })),
+        readers: placeLeads(session.made, session.state).filter(row => row.live).map(row => row.place),
         places: placeLeads(session.made, session.state).filter(row => row.ready).map(row => row.place),
         keepers: people.filter(row => row.role === 'keeper').map(row => row.place),
         parties: people.filter(row => row.role === 'party').map(row => row.figure),

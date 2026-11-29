@@ -31,6 +31,9 @@ export function solve(view, items, station) {
   // minute of the span"; `by` is the body of a party who said so, or -1 for a record.
   const at = { n: lists(N), p: lists(N), b: lists(N) };
   const sightings = [], sales = [], served = [], glimpses = [], marks = new Set(), access = [], ties = [];
+  // A copied pass: where its copy was read, the sales it paid for, and which passes are known to have been copied.
+  // And what was left at the scene, as descriptions of whoever left it.
+  const copies = [], copySales = [], copied = new Set(), traces = [];
   let moved = true;
 
   // Bumped whenever a join or a known place changes, so that what is known of a person is worked out once between changes.
@@ -58,8 +61,13 @@ export function solve(view, items, station) {
   for (const item of items) {
     const f = item.f;
     switch (item.kind) {
-      case 'ping': at.p[f.p].push({ x: f.x, s: f.t, e: f.t, some: false, by: -1 }); break;
-      case 'sale': at.p[f.p].push({ x: f.x, s: f.t, e: f.t, some: false, by: -1 }); sales.push(f); break;
+      case 'ping': case 'sale':
+        // A second issue was in the hand of the one who did it, and says nothing of the pass's holder.
+        if (f.copy) { copies.push(f); copied.add(f.p); if (item.kind === 'sale') copySales.push(f); break; }
+        at.p[f.p].push({ x: f.x, s: f.t, e: f.t, some: false, by: -1 });
+        if (item.kind === 'sale') sales.push(f);
+        break;
+      case 'trace': if (f.form === 'card') copied.add(f.p); else traces.push(f.look); break;
       case 'duty': at.n[f.n].push({ x: f.x, s: f.t1, e: f.t2, some: false, by: -1 }); break;
       case 'booking': join('np', f.n, f.p); break;
       case 'watch': join('pb', f.p, f.b); break;
@@ -122,13 +130,16 @@ export function solve(view, items, station) {
     if (rememberedAt[slot] !== stamp) { remembered[slot] = known(person(layer, i), withWord); rememberedAt[slot] = stamp; }
     return remembered[slot];
   }
-  // Could this person have been at the scene for the whole act, at any start the claim allows?
+  // Could this person have been at the scene for the whole act, at any start the claim allows,
+  // and at every post where the copy was read?
   function hadTime(layer, i) {
     const who = person(layer, i), facts = knownOf(layer, i, true);
+    for (const copy of copies) for (const k of facts) if (!fits(k, copy.x, copy.t, copy.t)) return false;
     const rows = [];
     for (const tie of ties) if (who[tie.layer] >= 0) for (const row of tie.rows) if (row.id === who[tie.layer] && row.x) rows.push(row);
     search: for (let a = first; a <= last; a++) {
       for (const g of glimpses) if (g.t < a || g.t > a + D - 1) continue search;
+      for (const copy of copies) if (copy.t < a ? a - copy.t < walk(copy.x, scene) : copy.t - (a + D - 1) < walk(scene, copy.x)) continue search;
       for (const k of facts) if (!fits(k, scene, a, a + D - 1)) continue search;
       // Goods go into custody after they are taken, not before.
       if (rows.length && !rows.some(row => row.t - (a + D - 1) >= walk(scene, row.x))) continue search;
@@ -176,6 +187,12 @@ export function solve(view, items, station) {
     }
     // What the act itself requires of whoever did it.
     for (const g of glimpses) for (let b = 0; b < N; b++) if (!wears(looks[b], g.look)) rule('b', b, 'look');
+    for (const look of traces) for (let b = 0; b < N; b++) if (!wears(looks[b], look)) rule('b', b, 'trace');
+    // Nobody copies their own pass, and the keeper who took a copy describes the one who did it.
+    for (const p of copied) rule('p', p, 'copied');
+    for (const sale of copySales) for (const s of served) if (s.x === sale.x && sale.t >= s.t1 && sale.t <= s.t2) {
+      for (let b = 0; b < N; b++) if (!wears(looks[b], s.look)) rule('b', b, 'copy');
+    }
     if (how) for (const register of access) if (register.how === how) for (let i = 0; i < N; i++) if (!register.ids.includes(i)) rule(register.layer, i, 'access');
     for (const tie of ties) for (let i = 0; i < N; i++) if (!tie.rows.some(row => row.id === i)) rule(tie.layer, i, 'tie');
     for (const layer of LAYERS) for (let i = 0; i < N; i++) {

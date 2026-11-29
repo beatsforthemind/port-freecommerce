@@ -51,15 +51,22 @@ test('a case is plain data: ids, facts and text segments, no coordinates and no 
   }
 });
 
-test('the reader join is declared, off by default, and works when switched on', () => {
-  for (let seed = 0; seed < 10; seed++) assert.ok(!generateCase(seed, manifest, {}).items.some(item => item.kind === 'watch'));
-  let watched = 0;
-  for (let seed = 0; seed < 10; seed++) {
-    const made = generateCase(seed, manifest, { reader: true });
-    watched += made.items.filter(item => item.kind === 'watch').length;
-    assert.ok(check(playerView(made), manifest).ok);
+test('a party is watched at a reader only where their walk today passes one, and a case can be drawn without', () => {
+  let watched = 0, unread = 0;
+  for (let seed = 0; seed < 12; seed++) {
+    const made = generateCase(seed, manifest, {});
+    for (const item of made.items.filter(other => other.src === 'live')) {
+      const figure = manifest.figures.find(other => other.id === made.bodies[item.f.b]);
+      assert.ok(figure.readers.some(([place]) => place === item.at), 'the party walks past that reader today');
+      const k = made.truth.who.findIndex(person => person.body === item.f.b);
+      assert.equal(item.kind === 'shy', k === made.truth.culprit || k === made.truth.liar, 'only a party with something to hide goes unread');
+      if (item.kind === 'watch') watched++; else unread++;
+    }
+    const paper = generateCase(seed, manifest, { reader: false });
+    assert.ok(!paper.items.some(item => item.src === 'live'));
+    assert.ok(check(playerView(paper), manifest).ok);
   }
-  assert.ok(watched > 0, 'some passes are joined to bodies at a reader');
+  assert.ok(watched > 0 && unread > 0, 'some parties are read at a reader and some go unread');
 });
 
 test('generation is bounded: a station it cannot use is given up on, with the reason for every attempt', () => {

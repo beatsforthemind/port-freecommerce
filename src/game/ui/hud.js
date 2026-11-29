@@ -15,13 +15,18 @@ export function createHud({ isTouch, onCasebook, onStopGuide }) {
   const arrow = h('i.xr-way-arrow', { 'aria-hidden': 'true' }), wayWords = h('span.xr-way-words', {});
   const way = h('button.xr-way', { type: 'button', hidden: true, title: 'Stop guiding', 'aria-label': 'Stop guiding', onclick: onStopGuide }, arrow, wayWords);
   const touchBook = h('button.xr-touch-book', { type: 'button', hidden: true, 'aria-label': 'Open the casebook', onclick: onCasebook }, 'C');
-  const root = h('div.xr-hud', { hidden: true }, claim, aim, way, touchBook);
+  // Shown while the Examiner stands where a reader can be watched.
+  const watch = h('div.xr-watch', { hidden: true, role: 'status' });
+  const root = h('div.xr-hud', { hidden: true }, claim, aim, way, watch, touchBook);
   host.append(root);
+  // The station goes dark for a moment while the Examiner waits.
+  const veilWords = h('p', {}), veil = h('div.xr-veil', { 'aria-live': 'polite' }, veilWords);
+  document.body.append(veil);
   // The station's own controls guide gains one line once the game has been opened.
   const guide = document.querySelector('#help-dialog .controls-list');
   const guideRow = guide ? h('p', {}, h('span', {}, 'Casebook, with a claim open'), h('b', {}, 'C')) : null;
   if (guideRow) guide.append(guideRow);
-  let lastAim = '', lastWay = '', lastTurn = null, lastRef = '', lastCount = -1;
+  let lastAim = '', lastWay = '', lastTurn = null, lastRef = '', lastCount = -1, lastWatch = '';
 
   return {
     /** Shows or hides the whole layer: it is there only while a claim is open. */
@@ -48,6 +53,27 @@ export function createHud({ isTouch, onCasebook, onStopGuide }) {
         if (degrees !== lastTurn) { lastTurn = degrees; arrow.style.transform = `rotate(${degrees}deg)`; }
       }
     },
-    dispose() { root.remove(); guideRow?.remove(); document.body.classList.remove('examining'); },
+    /** A line while a reader is being watched, or null. */
+    setWatch(words) {
+      if ((words || '') === lastWatch) return;
+      lastWatch = words || '';
+      watch.hidden = !words;
+      watch.textContent = lastWatch;
+    },
+    /**
+     * Darkens the station, runs `during` while nothing can be seen, and lightens it again.
+     * Resolves when the station is back in view.
+     */
+    async veil(words, during) {
+      const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+      veilWords.textContent = words;
+      veil.classList.add('xr-veil-on');
+      await pause(420);
+      try { during(); } finally {
+        await pause(520);
+        veil.classList.remove('xr-veil-on');
+      }
+    },
+    dispose() { root.remove(); veil.remove(); guideRow?.remove(); document.body.classList.remove('examining'); },
   };
 }

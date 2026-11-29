@@ -30,6 +30,7 @@ export function audit(made, manifest) {
     if (!places.has(stay.x) || stay.from > stay.to || stay.from < 0 || stay.to >= made.horizon) say(null, `party ${k} has an impossible stay`);
     if (i && stay.from - stays[i - 1].to < station.walk(stays[i - 1].x, stay.x)) say(null, `party ${k} walks from ${stays[i - 1].x} to ${stay.x} faster than the station allows`);
     if ((stay.tag === 'act') !== (k === T.culprit && stay.x === made.scene)) say(null, `party ${k} is at the scene, or the act is misplaced`);
+    if (stay.tag === 'approach' && (k !== T.culprit || !T.fraud || stay.x !== T.fraud.reader || !stays[i + 1] || stays[i + 1].tag !== 'act')) say(null, `party ${k} approaches the scene with a copy nobody made`);
     if (stay.tag === 'act' && (stay.from !== T.start || stay.to !== T.start + made.minutes - 1 || stay.from < made.span[0] || stay.to > made.span[1])) say(null, 'the act falls outside the claim');
   }));
 
@@ -37,11 +38,18 @@ export function audit(made, manifest) {
   if (finding.body !== `b${culprit.body}` || finding.pass !== `p${culprit.pass}` || finding.name !== `n${culprit.name}`) say(null, 'the Finding does not name the culprit');
   for (const id of Object.values(finding)) if (!made.cards.some(card => card.id === id)) say(null, `the Finding needs a card the case does not have: ${id}`);
 
+  // A copied pass belongs to an innocent party, and its copy went where the culprit went.
+  if (T.fraud && (T.fraud.mark === T.culprit || !T.routes[T.fraud.mark].includes('copied'))) say(null, 'the copied pass is the culprit\'s own, or its holder is not planned out by it');
+  if (T.routes.some((routes, k) => routes.includes('copied') && (!T.fraud || T.fraud.mark !== k))) say(null, 'a party is planned out by a copy that was not made of their pass');
+  const holder = f => f.copy ? T.culprit : who.pass[f.p];
+  const readers = k => station.figure(made.bodies[T.who[k].body]).readers || [];
   const sales = made.items.filter(item => item.kind === 'sale');
   const saidBy = new Map(made.items.filter(item => item.kind === 'said').map(item => [item.f.s, item]));
   for (const item of made.items) {
     const f = item.f, about = T.about[item.id];
     if (item.at && !places.has(item.at)) say(item, 'found at an unknown place');
+    if (item.src === 'trace' && item.at !== made.scene) say(item, 'a trace away from the scene');
+    if (f.copy && (!T.fraud || who.pass[f.p] !== T.fraud.mark)) say(item, 'a second issue of a pass that was not copied');
     if (item.src === 'keeper') {
       if (!station.place(f.x).staffed) say(item, 'testimony from a place with nobody to give it');
       if (item.who !== station.keeperOf(f.x)) say(item, 'the keeper is not the figure who stands there');
@@ -53,14 +61,14 @@ export function audit(made, manifest) {
         if (made.frame === 'theft' && Array.isArray(station.place(made.scene).hours)) for (let m = f.t1; m <= f.t2; m++) if (station.openAt(made.scene, made.clock + m)) { say(item, 'the premises were open while they are said to have stood unattended'); break; }
         break;
       case 'ping': case 'sale': {
-        if (!present(who.pass[f.p], f.x, f.t)) say(item, 'the pass holder was not there');
+        if (!present(holder(f), f.x, f.t)) say(item, f.copy ? 'the one who did it was not there with the copy' : 'the pass holder was not there');
         if (item.kind === 'sale' && (!['shop', 'stall'].includes(station.place(f.x).kind) || !station.openAt(f.x, made.clock + f.t))) say(item, 'a sale where or when nothing is sold');
         break;
       }
       case 'served': {
         const covered = sales.filter(sale => sale.f.x === f.x && sale.f.t >= f.t1 && sale.f.t <= f.t2);
         if (!covered.length) say(item, 'no sale in the span the keeper speaks of');
-        for (const sale of covered) if (!dressed(wardrobe(who.pass[sale.f.p]), f.look)) say(item, 'the description is not true of the customer');
+        for (const sale of covered) if (!dressed(wardrobe(holder(sale.f)), f.look)) say(item, 'the description is not true of the customer');
         if (!covered.some(sale => sale.id === item.needs[0])) say(item, 'asked about a sale it does not cover');
         break;
       }
@@ -76,7 +84,17 @@ export function audit(made, manifest) {
         break;
       case 'duty': if (!throughout(who.name[f.n], f.x, f.t1, f.t2)) say(item, 'the post was not held'); break;
       case 'booking': if (who.name[f.n] !== who.pass[f.p]) say(item, 'the booking joins two people'); break;
-      case 'watch': if (who.pass[f.p] !== who.body[f.b]) say(item, 'the reader join names two people'); break;
+      case 'watch': case 'shy': {
+        const k = who.body[f.b], hides = k === T.culprit || k === T.liar;
+        if (item.kind === 'watch' && who.pass[f.p] !== k) say(item, 'the reader join names two people');
+        if (hides !== (item.kind === 'shy')) say(item, 'a party with something to hide is read, or one with nothing to hide is not');
+        if (!readers(k).some(([place]) => place === f.x) || item.at !== f.x || item.src !== 'live') say(item, 'a party watched at a reader their walk does not pass');
+        break;
+      }
+      case 'trace':
+        if (f.form === 'card' ? !T.fraud || who.pass[f.p] !== T.fraud.mark : !dressed(wardrobe(T.culprit), f.look)) say(item, 'what was left at the scene is not the culprit\'s');
+        if (f.form === 'look') for (const k of parties) if (k !== T.culprit && dressed(wardrobe(k), f.look) === T.routes[k].includes('trace')) say(item, 'the trace disagrees with the plan');
+        break;
       case 'absent':
         for (const k of parties) if (dressed(wardrobe(k), f.look) && sometime(k, f.x, f.t1, f.t2)) say(item, 'the keeper denies someone who was there');
         break;
@@ -90,7 +108,10 @@ export function audit(made, manifest) {
         if ((k !== T.culprit && k !== T.liar) && T.lies.some(lie => lie.body === f.s)) say(item, 'an honest party is recorded as lying');
         break;
       }
-      case 'mark': if (`how:${f.how}` !== finding.how) say(item, 'the scene record names another means'); break;
+      case 'mark':
+        if (`how:${f.how}` !== finding.how) say(item, 'the scene record names another means');
+        if ((f.form === 'sight') !== (item.src === 'trace')) say(item, 'what the fixture shows is filed as paper, or paper as something to be looked at');
+        break;
       case 'access': {
         const members = f.ids.map(id => who[f.layer === 'n' ? 'name' : 'pass'][id]);
         if (`how:${f.how}` === finding.how) {
@@ -120,6 +141,13 @@ export function audit(made, manifest) {
   }
   if (T.liar >= 0 && !T.lies.some(lie => who.body[lie.body] === T.liar)) say(null, 'the innocent liar tells no lie');
   if (!T.lies.some(lie => who.body[lie.body] === T.culprit)) say(null, 'the culprit gives a true account');
+  // Whoever carried the copy does not say they were where it was read.
+  for (const item of made.items) if (item.f.copy) {
+    const account = saidBy.get(T.who[T.culprit].body);
+    if (account && account.f.stays.some(stay => stay.x === item.f.x && stay.t1 <= item.f.t && stay.t2 >= item.f.t)) say(item, 'the culprit admits to being where the copy was read');
+  }
+  // Every party whose walk passes a reader can be watched there, unless the case was asked to leave that out.
+  if (made.options.reader) for (const k of parties) if (readers(k).length && !made.items.some(item => item.src === 'live' && who.body[item.f.b] === k)) say(null, `party ${k} passes a reader and cannot be watched`);
   return problems;
 }
 

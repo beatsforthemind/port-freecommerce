@@ -22,6 +22,10 @@
 
 .xr-lede{font-size:14px;line-height:1.65;color:var(--xr-soft);margin:0;max-width:62ch}
 .xr-empty{font-size:13px;line-height:1.6;color:#98a99f;margin:0;font-style:italic}
+.xr-scene-note{font-size:13.5px;line-height:1.6;color:#f1dcbb;margin:0;padding:9px 13px;border:1px dashed #e5a27366}
+.xr-watch-block{display:grid;gap:10px;padding:13px 14px;border:1px solid #8fb8dc44;background:#8fb8dc0d}
+.xr-watch-block p{margin:0;font-size:14px;line-height:1.6;color:var(--xr-soft)}
+.xr-watch-block .xr-watch-due{color:#cfe2f1}
 .xr-notice,.xr-pointer{font-size:14px;line-height:1.6;color:#f1dcbb;margin:0;padding:10px 14px;border-left:2px solid var(--amber);background:#e5a27314}
 .xr-pool-head{font-family:'Space Grotesk',sans-serif;font-size:11px;font-weight:600;letter-spacing:1.4px;text-transform:uppercase;color:#d9c5a4;margin:26px 0 0;padding-bottom:8px;border-bottom:1px solid var(--line)}
 .xr-pool-head span{font-weight:400;letter-spacing:.4px;text-transform:none;color:#93a69c}
@@ -48,7 +52,7 @@
 .xr-tray-cards .xr-chip{display:inline-block;padding:7px 10px}
 .xr-trust{font-size:11.5px;line-height:1.5;margin:9px 0 0;color:#93a69c}
 .xr-trust::before{content:'';display:inline-block;width:7px;height:7px;margin-right:7px;border-radius:50%;background:#93a69c;vertical-align:1px}
-.xr-trust-true::before{background:#b7cba0}.xr-trust-vague::before{background:#d8c98f}.xr-trust-weak::before{background:#dca27a}.xr-trust-none::before{background:transparent;border:1px solid #dc8f7a;width:6px;height:6px}
+.xr-trust-copy::before{background:#8fb8dc}.xr-trust-true::before{background:#b7cba0}.xr-trust-vague::before{background:#d8c98f}.xr-trust-weak::before{background:#dca27a}.xr-trust-none::before{background:transparent;border:1px solid #dc8f7a;width:6px;height:6px}
 
 /* Cards: a body, a pass, a name, a method, a tie */
 .xr-chip{display:inline;font:inherit;font-size:.96em;line-height:1.45;padding:1px 6px 2px;margin:0 1px;border:1px solid;border-radius:3px;text-align:left;box-decoration-break:clone;-webkit-box-decoration-break:clone;cursor:pointer}
@@ -179,6 +183,13 @@
 .xr-way-words{overflow:hidden;text-overflow:ellipsis}
 .xr-way-arrow{flex:none;width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:13px solid var(--amber);transition:transform .12s linear}
 .xr-touch-book{position:absolute;right:28px;bottom:182px;width:50px;height:50px;border:1px solid #d6b79088;background:#1526269c;border-radius:50%;color:var(--amber);pointer-events:auto;font-weight:600}
+.xr-watch{position:absolute;left:50%;top:98px;transform:translateX(-50%);padding:6px 12px 6px 26px;background:#0e1a20cc;border:1px solid #8fb8dc66;color:#cfe2f1;font-size:10.5px;letter-spacing:1.2px;max-width:calc(100vw - 32px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xr-watch::before{content:'';position:absolute;left:11px;top:50%;width:7px;height:7px;margin-top:-3.5px;border-radius:50%;background:#8fb8dc;animation:xr-watching 1.6s ease-in-out infinite}
+@keyframes xr-watching{50%{opacity:.25}}
+/* The station goes dark while the Examiner waits. */
+.xr-veil{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:#04080b;opacity:0;pointer-events:none;transition:opacity .38s ease}
+.xr-veil p{margin:0;font-size:15px;letter-spacing:2px;text-transform:uppercase;color:#d9cdb6}
+.xr-veil-on{opacity:1;pointer-events:auto}
 .examining .discovery-count{visibility:hidden}
 
 @media(max-width:700px){
@@ -198,6 +209,7 @@
   .xr-lead-count{grid-column:1}
   .xr-hud-claim{left:6vw;top:190px}
   .xr-way{top:104px;font-size:11px}
+  .xr-watch{top:138px;font-size:9.5px}
   .xr-verdict{font-size:36px}
   .xr-foot-actions .enter-button{width:100%}
 }
@@ -215,6 +227,7 @@
   .xr-hud-claim{top:58px;left:auto;right:3.5vw}
   .xr-touch-book{bottom:148px}
   .xr-way{top:52px}
+  .xr-watch{top:84px}
 }
 .touch-device .xr-action,.touch-device .xr-filter,.touch-device .xr-guide{min-height:44px}
 .touch-device .xr-star,.touch-device .xr-tray-close,.touch-device .xr-dialog .close-button{min-width:44px;min-height:44px}
@@ -222,4 +235,4 @@
 .touch-device .xr-hud-claim .keycap{display:none}
 .touch-device .xr-card-cell .xr-chip,.touch-device .xr-slot-cards .xr-chip{padding:10px 12px}
 .touch-device .xr-text .xr-chip{padding:3px 7px}
-@media(prefers-reduced-motion:reduce){.xr-way-arrow{transition:none}}
+@media(prefers-reduced-motion:reduce){.xr-way-arrow,.xr-veil{transition:none}.xr-watch::before{animation:none}}

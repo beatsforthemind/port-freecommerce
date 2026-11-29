@@ -10,6 +10,10 @@
  * surviving world gives the same Finding.
  *
  * A case passes when
+ * A second issue of a pass was in the hand of whoever did it, not of the pass's holder, and
+ * what was left at the scene was left by them. What is watched at a reader today is a record
+ * like any other.
+ *
  *   - exactly one full Finding survives,
  *   - the same one survives when any single record outside the docket is taken away,
  *   - every record can be reached from the docket through what each one needs first,
@@ -27,7 +31,9 @@ function dressed(wardrobe, look) {
 
 /** Sort the records into tables, by what each one constrains. */
 function tabulate(view, records) {
-  const t = { bookings: [], watches: [], byPass: view.passes.map(() => []), byName: view.names.map(() => []), sales: [], accounts: [], glimpsed: [], marks: [], access: [], ties: [], sightings: [], denials: [], hows: new Set(), tieValues: new Set() };
+  const t = { bookings: [], watches: [], byPass: view.passes.map(() => []), byName: view.names.map(() => []), sales: [], accounts: [], glimpsed: [], marks: [], access: [], ties: [], sightings: [], denials: [], hows: new Set(), tieValues: new Set(),
+    // A second issue of a pass: where it was read, whether it paid, and whose pass it copies. What was left at the scene.
+    copies: [], copied: new Set(), left: [] };
   for (const card of view.cards) {
     if (card.kind === 'how') t.hows.add(card.value);
     if (card.kind === 'tie') t.tieValues.add(card.value);
@@ -36,6 +42,8 @@ function tabulate(view, records) {
     const f = record.f;
     if (record.kind === 'booking') t.bookings.push(f);
     else if (record.kind === 'watch') t.watches.push(f);
+    else if ((record.kind === 'ping' || record.kind === 'sale') && f.copy) { t.copies.push({ stretch: [f.x, f.t, f.t], paid: record.kind === 'sale' }); t.copied.add(f.p); }
+    else if (record.kind === 'trace') { if (f.form === 'card') t.copied.add(f.p); else t.left.push(f.look); }
     else if (record.kind === 'ping') t.byPass[f.p].push([f.x, f.t, f.t]);
     else if (record.kind === 'sale') { t.byPass[f.p].push([f.x, f.t, f.t]); t.sales.push(f); }
     else if (record.kind === 'duty') t.byName[f.n].push([f.x, f.t1, f.t2]);
@@ -120,7 +128,7 @@ function survivors(view, manifest, records, limit, onlyBody = -1) {
         if (b === sight.speaker || !dressed(wardrobes[b], sight.look)) continue;
         for (let minute = sight.from; minute <= sight.to; minute++) {
           const here = [sight.x, minute, minute];
-          if (presence[n].every(stretch => together(stretch, here)) && (n !== guilty.n || together(guilty.act, here))) list.push([n, here]);
+          if (presence[n].every(stretch => together(stretch, here)) && (n !== guilty.n || guilty.was.every(stretch => together(stretch, here)))) list.push([n, here]);
         }
       }
       if (!list.length) return false;
@@ -152,6 +160,13 @@ function survivors(view, manifest, records, limit, onlyBody = -1) {
         const p = passOf[n], b = bodyOf[n];
         if (onlyBody >= 0 && b !== onlyBody) continue;
         if (t.glimpsed.some(glimpse => !dressed(wardrobes[b], glimpse.look))) continue;
+        if (t.left.some(look => !dressed(wardrobes[b], look))) continue;
+        // A copy is of someone else's pass, and whoever did it was wherever the copy was read:
+        // a keeper who took it describes them, and no keeper denies them there.
+        if (t.copied.has(p)) continue;
+        if (t.copies.some(copy => !presence[n].every(stretch => together(stretch, copy.stretch)))) continue;
+        if (t.copies.some(copy => copy.paid && t.accounts.some(account => account.x === copy.stretch[0] && copy.stretch[1] >= account.t1 && copy.stretch[1] <= account.t2 && !dressed(wardrobes[b], account.look)))) continue;
+        if (t.copies.some(copy => t.denials.some(denial => denial.x === copy.stretch[0] && copy.stretch[1] >= denial.t1 && copy.stretch[1] <= denial.t2 && dressed(wardrobes[b], denial.look)))) continue;
         if (t.access.some(register => register.how === how && !register.ids.includes(register.layer === 'n' ? n : p))) continue;
         // The tie: a row of every register shown must be theirs, and the rows must agree.
         let values = null;
@@ -171,8 +186,9 @@ function survivors(view, manifest, records, limit, onlyBody = -1) {
             // What was taken is put away after it is taken.
             if (row && row.x && row.t - act[2] < gap(view.scene, row.x)) continue;
             if (!presence[n].every(stretch => together(stretch, act))) continue;
+            if (!t.copies.every(copy => together(copy.stretch, act))) continue;
             const loose = t.sightings.filter(sight => sight.speaker !== b);
-            if (!placeSightings(loose, { n, act })) continue;
+            if (!placeSightings(loose, { n, was: [act, ...t.copies.map(copy => copy.stretch)] })) continue;
             found.set(key, { body: b, pass: p, name: n, how, tie: value });
             break;
           }

@@ -22,10 +22,25 @@ const ready = (item, found) => item.needs.every(id => found.has(id));
 /** The figure a party or keeper is, for asking. Parties are the docket's figures. */
 function speakerOf(item) { return item.src === 'party' || item.src === 'keeper' ? item.who : null; }
 
-/** Records that can be found at a place now: not yet found, not held by a person, and with what they need in hand. */
+/** A record that is not read off paper or a screen: it is looked at where it lies, or watched as it happens. */
+const PHYSICAL = new Set(['trace', 'live']);
+
+/** Records that can be read at a place now: not yet found, not held by a person, not something to be looked for or watched, and with what they need in hand. */
 export function availableAt(made, state, placeId) {
   const found = new Set(state.found);
-  return made.items.filter(item => item.at === placeId && !speakerOf(item) && !found.has(item.id) && ready(item, found)).map(item => item.id);
+  return made.items.filter(item => item.at === placeId && !speakerOf(item) && !PHYSICAL.has(item.src) && !found.has(item.id) && ready(item, found)).map(item => item.id);
+}
+
+/** What lies at a place to be looked at: `[{ id, found }]`, in a fixed order, one to a marker. */
+export function tracesAt(made, state, placeId) {
+  const found = new Set(state.found);
+  return made.items.filter(item => item.src === 'trace' && item.at === placeId).map(item => ({ id: item.id, found: found.has(item.id) }));
+}
+
+/** What can be watched at a reader today: `[{ id, figure, found }]`, `figure` being the party whose walk passes it. */
+export function liveAt(made, state, placeId) {
+  const found = new Set(state.found);
+  return made.items.filter(item => item.src === 'live' && item.at === placeId).map(item => ({ id: item.id, figure: made.bodies[item.f.b], found: found.has(item.id) }));
 }
 
 /**

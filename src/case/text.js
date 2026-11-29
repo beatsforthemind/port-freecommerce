@@ -95,8 +95,8 @@ export function compose(made, station, r) {
       case 'names': item.text = fill(say(PHRASES.names), { list: listed(made.names.map((_name, i) => ({ name: i }))) }); break;
       case 'passes': item.text = fill(say(PHRASES.passes), { list: listed(made.passes.map((_code, i) => ({ pass: i }))) }); break;
       case 'figures': item.text = fill(say(PHRASES.figures), { list: listed(made.bodies.map((_figure, i) => ({ body: i, cap: true })), '; ') }); break;
-      case 'ping': item.text = fill(say(PHRASES.ping), { time: time(f.t), pass: { pass: f.p }, place: place(f.x) }); break;
-      case 'sale': item.text = fill(say(PHRASES.sale), { time: time(f.t), pass: { pass: f.p }, place: place(f.x), goods: f.goods.toUpperCase() }); break;
+      case 'ping': item.text = fill(say(f.copy ? PHRASES.pingCopy : PHRASES.ping), { time: time(f.t), pass: { pass: f.p }, place: place(f.x) }); break;
+      case 'sale': item.text = fill(say(f.copy ? PHRASES.saleCopy : PHRASES.sale), { time: time(f.t), pass: { pass: f.p }, place: place(f.x), goods: f.goods.toUpperCase() }); break;
       case 'served': case 'seen': case 'absent':
         item.text = fill(say(PHRASES[item.kind]), { place: place(f.x), from: time(f.t1), to: time(f.t2), look: { look: f.look } });
         break;
@@ -105,13 +105,18 @@ export function compose(made, station, r) {
       case 'duty': item.text = fill(say(PHRASES.duty), { place: place(f.x), name: { name: f.n }, from: time(f.t1), to: time(f.t2) }); break;
       case 'booking': item.text = fill(say(PHRASES.booking), { name: { name: f.n }, pass: { pass: f.p } }); break;
       case 'watch': item.text = fill(say(PHRASES.watch), { place: place(f.x), pass: { pass: f.p }, body: { body: f.b } }); break;
+      case 'shy': item.text = fill(say(PHRASES.shy), { place: place(f.x), body: { body: f.b } }); break;
+      case 'trace':
+        item.text = f.form === 'card' ? fill(say(PHRASES.card), { fixture: scene.fixture, pass: { pass: f.p } })
+          : fill(say(PHRASES.trace[Object.keys(f.look)[0]]), { fixture: scene.fixture, look: { look: f.look } });
+        break;
       case 'told': item.text = fill(say(PHRASES.told), { body: { body: f.s }, place: place(f.x), from: time(f.t1), to: time(f.t2), look: { look: f.look } }); break;
       case 'said': {
         const stays = f.stays.map(stay => fill(say(PHRASES.stay), { place: place(stay.x), from: time(stay.t1), to: time(stay.t2) }));
         item.text = fill(say(PHRASES.said), { body: { body: f.s }, stays: listed(stays, '; ') });
         break;
       }
-      case 'mark': item.text = fill(hows.get(f.how)[f.form], { place: place(made.scene) }); break;
+      case 'mark': item.text = fill(hows.get(f.how)[f.form], { place: place(made.scene), fixture: scene.fixture }); break;
       case 'access': {
         const ids = f.ids.map(id => f.layer === 'n' ? { name: id } : { pass: id });
         item.text = [hows.get(f.how).registers[f.layer], ' ', ...listed(ids), '.'];

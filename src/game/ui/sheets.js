@@ -2,7 +2,7 @@
  * What the Examiner meets in the station: a place that holds records (and perhaps a keeper),
  * a party to the claim, and the claims desk itself. Each is one dialog, filled when it opens.
  */
-import { availableAt, availableTopics, plain } from '../../case/index.js';
+import { availableAt, availableTopics, tracesAt, liveAt, plain } from '../../case/index.js';
 import { topicSubject, standing, placeLeads } from '../leads.js';
 import { gradeOf, LEVEL_NAMES } from '../session.js';
 import { h, clear, recordCard, cardText, bodyShort } from './dom.js';
@@ -11,6 +11,7 @@ const PRIMER = [
   ['The port has no police.', 'A wrong done here exists only as a claim lodged at this office. A claim is settled when an Examiner files a Finding that holds.'],
   ['Everyone is three things.', 'A body that is seen, a pass that machines read, and a name that papers hold. No record shows more than one of the three. Tills never see a face; witnesses never see a pass; names exist only on paper.'],
   ['The crime is last shift\'s.', 'The parties to a claim are still on the port and walk it today. Look at a figure and you will learn what they wear, and nothing else.'],
+  ['Some things are not on paper.', 'The scene is marked where something was left: walk up to each marker and look. And a reader reads whoever walks within reach of it, so stand by one a party passes today and you will see which pass is in which hand.'],
   ['A Finding has five points.', 'The body, the pass and the name of the one who did it, how it was done, and one point that depends on the kind of claim. The clerk says how many points fail, never which. Three filings are allowed and nothing is timed.'],
 ];
 
@@ -70,13 +71,26 @@ export function createSheets({ session, station, manifest, shell, field, actions
     const newly = here.filter(item => fresh.has(item.id)), before = here.filter(item => !fresh.has(item.id));
     const keeper = info.staffed ? station.keeperOf(id) : null, speaks = keeper && ctx.made.staff.includes(keeper);
     const office = id === station.claimsOffice, files = office || info.kind === 'terminal';
+    const traces = tracesAt(ctx.made, state(), id), toLook = traces.filter(trace => !trace.found).length;
+    const watches = liveAt(ctx.made, state(), id), toWatch = watches.filter(watch => !watch.found).length;
+    const due = toWatch ? field.nextAt(id) : null;
     place.eyebrow.textContent = `${info.kind === 'terminal' ? 'PUBLIC TERMINAL' : info.kind === 'gate' ? 'GATE APPROACH' : office ? 'CLAIMS OFFICE' : 'PORT RECORDS'} / DECK ${String(info.deck).padStart(2, '0')} / ${field.sectorName(info.sector).toUpperCase()}`;
     place.title.textContent = info.name;
     clear(place.body).append(...[
       id === ctx.made.scene ? h('p.xr-lede', {}, 'This is the scene of the claim.') : null,
+      traces.length ? h('p.xr-scene-note', {}, toLook
+        ? `The office has set out ${traces.length} marker${traces.length > 1 ? 's' : ''} where something was left. ${toLook === traces.length ? 'Walk up to each and look.' : `${toLook} still to look at.`}`
+        : `You have looked at ${traces.length > 1 ? `all ${traces.length} markers` : 'the marker'} set out here.`) : null,
+      toWatch ? h('section.xr-watch-block', {},
+        h('h3.xr-pool-head', {}, 'The reader'),
+        h('p', {}, `${toWatch === 1 ? 'One party to the claim walks' : `${toWatch} parties to the claim walk`} within reach of this reader today. It reads every pass that comes near it: be here when they pass and you will see which pass is in which hand.`),
+        h('p.xr-watch-due', {}, due ? (due.seconds < 20 ? 'Someone on the attendance list is nearly here.' : `Nobody on the attendance list is near. The next is due in about ${due.seconds < 90 ? 'a minute' : `${Math.round(due.seconds / 60)} minutes`}.`) : 'Nobody on the attendance list is due here for a good while.'),
+        h('div.xr-foot-actions', {},
+          due && due.seconds >= 20 ? h('button.enter-button', { type: 'button', dataset: { wait: id }, onclick: () => actions.wait(id) }, 'WAIT AND WATCH', h('span', {}, '↗')) : null,
+          h('button.xr-action', { type: 'button', 'data-close': true }, due && due.seconds < 20 ? 'Watch the reader' : 'Stand and watch without waiting'))) : null,
       newly.length ? h('h3.xr-pool-head', {}, `Read here just now · ${newly.length}`) : null,
       newly.length ? h('div.xr-records', {}, newly.map(item => recordCard(ctx, item, { fresh: true }))) : null,
-      !here.length && !speaks ? h('p.xr-empty', {}, 'The port holds nothing here that bears on this claim.') : null,
+      !here.length && !speaks && !toLook && !toWatch ? h('p.xr-empty', {}, 'The port holds nothing here that bears on this claim.') : null,
       before.length ? h('details.xr-rules', { open: !newly.length }, h('summary', {}, `Already in your casebook from here · ${before.length}`), h('div.xr-records', {}, before.map(item => recordCard(ctx, item)))) : null,
       speaks ? h('h3.xr-pool-head', {}, 'The keeper') : null,
       speaks ? topicsBlock(ctx, keeper) : null,
@@ -105,11 +119,15 @@ export function createSheets({ session, station, manifest, shell, field, actions
 
   const renderCurrent = () => { if (current?.place) renderPlace(); else if (current?.person) renderPerson(); };
 
-  /** Reads whatever waits at a place, then shows it with anything the keeper can be asked. `about` is the place's own notice. */
-  function openPlace(placeId, about = []) {
+  /**
+   * Reads whatever waits at a place, then shows it with anything the keeper can be asked.
+   * `about` is the place's own notice, and `looked` a record just found there by looking.
+   */
+  function openPlace(placeId, about = [], looked = null) {
     if (!session.open) return false;
     fresh = new Set();
     const events = [];
+    if (looked && !state().found.includes(looked)) events.push(...session.dispatch({ type: 'discover', item: looked }));
     for (const id of availableAt(made(), state(), placeId)) events.push(...session.dispatch({ type: 'discover', item: id }));
     for (const event of events) if (event.type === 'found') fresh.add(event.item);
     if (events.length) actions.heard(events);
@@ -136,6 +154,7 @@ export function createSheets({ session, station, manifest, shell, field, actions
     const view = standing(made(), state(), manifest), parts = [];
     if (view.unread || view.unasked) parts.push(`You have ${view.unread} record${view.unread === 1 ? '' : 's'} still to read and ${view.unasked} question${view.unasked === 1 ? '' : 's'} still to ask. Your leads list them.`);
     else parts.push('You have read everything the port holds on this claim and asked everything there is to ask.');
+    if (view.unseen) parts.push(`${view.unseen === 1 ? 'One thing is' : `${view.unseen} things are`} not on paper: a marker at the scene to look at, or a party to watch for at a reader.`);
     if (view.solved) parts.push('On what you hold, the office believes the claim can be settled. The rest is yours to reason.');
     else {
       const left = [['body', 'bodies'], ['pass', 'passes'], ['name', 'names']].map(([key, words]) => `${view.open[key]} of ${view.parties} ${words}`);
@@ -183,8 +202,8 @@ export function createSheets({ session, station, manifest, shell, field, actions
       linked ? offer(linked.claim === 'today' ? 'The claim of the day' : `The claim you were sent · seed ${linked.claim}`, `${LEVEL_NAMES[linked.level] || 'Contested'} · the same claim for everyone with the link`, linked.claim === 'today' ? { daily: true } : { seed: Number(linked.claim), level: LEVEL_NAMES[linked.level] ? linked.level : 'standard' }, { primary: !stored }) : null,
       h('h3.xr-pool-head', {}, 'Claims waiting'),
       offer('A plain claim', 'Four parties, nobody lying but the one who did it. Start here.', { seed: randomSeed(), level: 'easy' }, { primary: first && !linked && !stored }),
-      offer('A contested claim', 'Five parties. One of the innocent has an errand to hide.', { seed: randomSeed(), level: 'standard' }),
-      offer('A tangled claim', 'Six parties, vaguer witnesses, and less on paper.', { seed: randomSeed(), level: 'hard' }),
+      offer('A contested claim', 'Five parties. One of the innocent has an errand to hide, and a pass may have been copied.', { seed: randomSeed(), level: 'standard' }),
+      offer('A tangled claim', 'Six parties, vaguer witnesses, less on paper, and more often a copied pass.', { seed: randomSeed(), level: 'hard' }),
       offer(`The claim of the day${session.dailyDone() ? ' · closed' : ''}`, 'Contested. The same claim for every Examiner today.', { daily: true }),
       h('details.xr-rules', { open: first }, h('summary', {}, 'How an Examiner works'),
         PRIMER.map(([head, words]) => h('p', {}, h('b', {}, `${head} `), words)),

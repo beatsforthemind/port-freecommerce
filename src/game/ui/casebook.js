@@ -17,6 +17,7 @@ const JOINS = [
   'A register or passage list that sets a name beside a pass joins that name to that pass.',
   'A till line joins a pass to a body when the keeper remembers who was served at that minute.',
   'The two registers of a claim are each kept twice, by name on paper and by pass at a reader. Rows that share a tag or file number are one person.',
+  'A reader watched today joins a pass to a body: the pass it prints is in the hand of whoever is within its reach.',
   'Nobody is in two places at once. Two records too far apart to walk between in the time are two different people.',
 ];
 
@@ -137,7 +138,7 @@ export function createCasebook({ session, station, shell, field, actions }) {
     return [
       first ? h('ol.xr-coach', {},
         h('li', {}, h('b', {}, 'Read the docket.'), ' It lists the parties three times, as names, as passes and as figures, and does not say which belongs with which.'),
-        h('li', {}, h('b', {}, 'Follow your leads.'), ' The port keeps records at counters, readers and offices. Walk there and read them.'),
+        h('li', {}, h('b', {}, 'Follow your leads.'), ' The port keeps records at counters, readers and offices. Walk there and read them. At the scene, walk up to each marker and look.'),
         h('li', {}, h('b', {}, 'Speak with people.'), ' Parties give an account of themselves. Keepers remember sales and faces.'),
         h('li', {}, h('b', {}, 'Join and file.'), ' Work out the body, pass and name of the one who did it, and file your Finding at Contracts & Claims or any public terminal.')) : null,
       h('div.xr-records', {}, ctx.made.items.filter(item => item.brief).map(item => recordCard(ctx, item))),
@@ -281,6 +282,7 @@ export function createCasebook({ session, station, shell, field, actions }) {
       h('h3.xr-pool-head', {}, 'The file, unsealed'),
       h('p.xr-text', {}, 'It was the party in ', chip(ctx, `b${who.body}`, { short: true }), ', on pass ', chip(ctx, `p${who.pass}`), ', named ', chip(ctx, `n${who.name}`), `. ${frame.slots.how}: `, chip(ctx, truth.finding.how), `. ${frame.slots.tie}: `, chip(ctx, truth.finding.tie), `. The act began at ${clockOf(ctx.made, truth.start)}.`),
       stays.length ? h('p.xr-text', {}, 'Their shift, as it really went: ', stays.map((stay, i) => [i ? '; ' : '', `${clockOf(ctx.made, stay.from)} to ${clockOf(ctx.made, stay.to)} `, station.place(stay.x).name])) : null,
+      truth.fraud ? h('p.xr-text', {}, 'They carried a copy of pass ', chip(ctx, `p${truth.who[truth.fraud.mark].pass}`), `, which belongs to another party, and had it read at ${station.place(truth.fraud.reader).name} on the way in.`) : null,
       Number.isInteger(truth.liar) && truth.liar >= 0 ? h('p.xr-text', {}, 'One other party lied about an errand and had nothing to do with it: ', chip(ctx, `b${truth.who[truth.liar].body}`, { short: true }), '.') : null,
       h('table.xr-truth', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Body'), h('th', {}, 'Pass'), h('th', {}, 'Name'))), h('tbody', {}, truth.who.map(row))),
       h('div.xr-foot-actions', {},
@@ -291,7 +293,9 @@ export function createCasebook({ session, station, shell, field, actions }) {
   // ---------- the leads ----------
   function leafLeads(ctx) {
     const places = placeLeads(ctx.made, state()).map(row => ({ ...row, info: station.place(row.place), metres: field.distanceTo(row.place) }));
-    places.sort((a, b) => (b.ready > 0) - (a.ready > 0) || (a.metres ?? 1e9) - (b.metres ?? 1e9));
+    const waiting = row => row.ready + row.look + row.live;
+    const waitingWords = row => [row.ready ? `${row.ready} to read` : '', row.look ? `${row.look} to look at` : '', row.live ? `${row.live} to watch for` : ''].filter(Boolean).join(' · ');
+    places.sort((a, b) => (waiting(b) > 0) - (waiting(a) > 0) || (a.metres ?? 1e9) - (b.metres ?? 1e9));
     const people = peopleLeads(ctx.made, state());
     const guideButton = placeId => field.place(placeId) ? h('button.xr-action.xr-guide', { type: 'button', 'aria-pressed': String(session.notes.guide === placeId), onclick: () => { actions.guide(session.notes.guide === placeId ? null : placeId); render(); } }, session.notes.guide === placeId ? 'Guiding' : 'Guide') : null;
     const named = [...new Set([ctx.made.scene, ...places.map(row => row.place), ...ctx.made.items.filter(item => state().found.includes(item.id)).flatMap(item => item.text.filter(part => part && part.place !== undefined).map(part => part.place))])];
@@ -299,12 +303,12 @@ export function createCasebook({ session, station, shell, field, actions }) {
     walkTo = named.includes(walkTo) ? walkTo : named.find(id => id !== walkFrom) || walkFrom;
     const picker = (value, set) => h('select', { 'aria-label': 'Place', onchange: event => { set(event.target.value); render(); } }, named.map(id => h('option', { value: id, selected: id === value }, station.place(id).name)));
     return [
-      h('p.xr-lede', {}, 'Where the port keeps records bearing on this claim, and who can be asked.'),
+      h('p.xr-lede', {}, 'Where the port keeps records bearing on this claim, what lies at the scene, which readers a party walks past today, and who can be asked.'),
       h('h3.xr-pool-head', {}, 'Places'),
-      h('ul.xr-leads', {}, places.map(row => h(`li.xr-lead${row.ready ? '.xr-lead-open' : ''}`, {},
+      h('ul.xr-leads', {}, places.map(row => h(`li.xr-lead${waiting(row) ? '.xr-lead-open' : ''}`, {},
         h('div.xr-lead-main', {}, h('button.xr-place', { type: 'button', onclick: () => openPlaceTray(row.place) }, row.info.name),
           h('small', {}, `Deck ${String(row.info.deck).padStart(2, '0')} · ${field.sectorName(row.info.sector)}${row.place === ctx.made.scene ? ' · the scene' : ''}${row.metres !== null ? ` · ${Math.round(row.metres)} m` : ''}`)),
-        h('span.xr-lead-count', {}, row.ready ? `${row.ready} to read` : row.found === row.total ? 'Read' : 'Nothing more yet'),
+        h('span.xr-lead-count', {}, waiting(row) ? waitingWords(row) : row.found === row.total ? 'Read' : 'Nothing more yet'),
         guideButton(row.place)))),
       h('h3.xr-pool-head', {}, 'People'),
       h('ul.xr-leads', {}, people.map(person => {
@@ -326,7 +330,7 @@ export function createCasebook({ session, station, shell, field, actions }) {
     const ctx = context();
     eyebrow.textContent = `CONTRACTS & CLAIMS / ${LEVEL_NAMES[ctx.made.level].toUpperCase()} CLAIM${session.daily ? ' / CLAIM OF THE DAY' : ''}`;
     title.textContent = ctx.made.title;
-    const unread = placeLeads(ctx.made, state()).reduce((sum, row) => sum + row.ready, 0) + peopleLeads(ctx.made, state()).reduce((sum, row) => sum + row.open, 0);
+    const unread = placeLeads(ctx.made, state()).reduce((sum, row) => sum + row.ready + row.look + row.live, 0) + peopleLeads(ctx.made, state()).reduce((sum, row) => sum + row.open, 0);
     clear(tabBar).append(...TABS.map(([key, words]) => h('button.xr-tab', { type: 'button', role: 'tab', 'aria-selected': String(tab === key), tabindex: tab === key ? '0' : '-1', dataset: { tab: key }, onclick: () => setTab(key) },
       words, key === 'records' ? h('small', {}, String(state().found.length - ctx.made.items.filter(item => item.brief).length)) : key === 'leads' && unread ? h('small', {}, String(unread)) : null)));
     const leaf = tab === 'claim' ? leafClaim(ctx) : tab === 'records' ? leafRecords(ctx) : tab === 'parties' ? leafParties(ctx) : tab === 'finding' ? leafFinding(ctx) : leafLeads(ctx);

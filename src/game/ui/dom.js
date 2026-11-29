@@ -118,7 +118,7 @@ const LAYER_WORDS = { body: 'Body', pass: 'Pass', name: 'Name', scene: 'Scene', 
 
 /** One record as a card: what kind it is, where it came from, its words, and how far to trust it. */
 export function recordCard(ctx, item, { fresh = false } = {}) {
-  const layers = layersOf(item), trust = trustOf(item);
+  const layers = layersOf(item), trust = trustOf(item, ctx.made);
   const where = item.who && item.src === 'party' ? 'Asked of a party' : item.at ? ctx.station.place(item.at).name : '';
   const starred = ctx.starred?.has(item.id);
   return h(`article.xr-record.xr-layer-${layers[0]}`, { dataset: { item: item.id } },

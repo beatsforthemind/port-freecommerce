@@ -6,7 +6,7 @@ export { generateCase, CASE_VERSION } from './generate.js';
 export { solve } from './solve.js';
 export { check, possibleFindings } from './check.js';
 export { playerView } from './view.js';
-export { initialState, reduce, availableTopics, availableAt, FILINGS_ALLOWED } from './state.js';
+export { initialState, reduce, availableTopics, availableAt, tracesAt, liveAt, FILINGS_ALLOWED } from './state.js';
 export { evaluate, cardsHeld, findingFault } from './evaluate.js';
 export { plain, describeLook } from './text.js';
 export { save, load, caseText } from './serialize.js';

@@ -16,6 +16,11 @@
  *   8. words    the text of each record
  * and then the separate checker (check.js) decides whether it ships.
  *
+ * Three things are layered on that. The scene is physical: what was done shows on the fixture,
+ * and whoever did it left something behind. On harder levels they may have carried a copy of
+ * another party's pass, read as a second issue. And today's readers read whoever walks within
+ * reach of them, which joins a pass to a body for a party whose walk passes one.
+ *
  * Each stage draws from its own stream of chance, so a change to one cannot disturb another.
  * Places and figures are named by id; nothing here knows a coordinate.
  */
@@ -30,15 +35,17 @@ import { compose } from './text.js';
 import { playerView } from './view.js';
 
 /** Bumped whenever the same seed would give a different case. Saves carry it. */
-export const CASE_VERSION = 1;
+export const CASE_VERSION = 2;
 
 const HORIZON = 90, MIN_STAY = 4, MAX_STAY = 12;
 const READERS = new Set(['terminal', 'gate', 'escalator']);
 const TILLS = new Set(['shop', 'stall']);
 // The kinds of record a solver reasons from. The rest are statements and the docket.
-const REASONED = new Set(['ping', 'sale', 'served', 'seen', 'unit', 'told', 'duty', 'booking', 'watch', 'glimpse', 'mark', 'access', 'tie']);
+const REASONED = new Set(['ping', 'sale', 'served', 'seen', 'unit', 'told', 'duty', 'booking', 'watch', 'glimpse', 'trace', 'mark', 'access', 'tie']);
 const BLURRED = new Set(['served', 'seen', 'unit', 'told']);
-const ORDER = ['claim', 'names', 'passes', 'figures', 'mark', 'glimpse', 'access', 'tie', 'booking', 'duty', 'ping', 'sale', 'served', 'seen', 'absent', 'unit', 'watch', 'said', 'told'];
+const ORDER = ['claim', 'names', 'passes', 'figures', 'mark', 'glimpse', 'trace', 'access', 'tie', 'booking', 'duty', 'ping', 'sale', 'served', 'seen', 'absent', 'unit', 'watch', 'shy', 'said', 'told'];
+// What can be left behind at a scene and still say what its owner wears.
+const LEAVABLE = ['colour', 'armband', 'pack'];
 
 const pickLook = (wardrobe, keys) => Object.fromEntries(LOOK_KEYS.filter(key => keys.includes(key)).map(key => [key, wardrobe[key]]));
 const signature = wardrobe => LOOK_KEYS.map(key => wardrobe[key]).join('/');
@@ -123,6 +130,15 @@ function drawCast(r, station, level, setting) {
     }
     if (!person.mark) person.mark = pickLook(person.look, LOOK_KEYS);
   }
+  // What whoever did it left at the scene: one more thing they wear, which the glimpse did not
+  // show and which at least one other party wears too.
+  const culprit = people.find(person => person.guilty);
+  const shares = key => people.some(person => !person.guilty && person.look[key] === culprit.look[key]);
+  const telling = key => people.some(person => !person.guilty && person.alike && person.look[key] !== culprit.look[key]);
+  const left = r.shuffle(LEAVABLE.filter(key => !(key in glimpse) && (key === 'colour' || (key === 'armband' ? culprit.look.armband !== 'none' : culprit.look.pack)) && shares(key)))
+    .sort((a, b) => Number(telling(b)) - Number(telling(a)))[0];
+  const trace = left ? { [left]: culprit.look[left] } : null;
+  for (const person of people) person.traced = !trace || wears(person.look, trace);
   // The order of each docket list is its own, and none of them follows guilt.
   const rank = (list, k) => list.indexOf(k);
   const indices = people.map((_person, k) => k);
@@ -136,7 +152,7 @@ function drawCast(r, station, level, setting) {
     const figure = pool.find(candidate => !cast_ids.has(candidate.id));
     extra.victim = { name: `${given[N + 1]} ${family[N + 1]}`, pass: passes[N], figure: figure.id };
   }
-  return { people, glimpse, extra, order: { bodies, byPass, byName } };
+  return { people, glimpse, trace, extra, order: { bodies, byPass, byName } };
 }
 
 // ---------- 4. plan ----------
@@ -162,8 +178,15 @@ function drawPlan(r, station, level, setting, stops, cast) {
   const holders = new Set([culprit, ...r.sample(innocents, r.range(1, N - 2))]);
   const owners = new Set([culprit, ...r.sample(innocents, frame.tie.trades ? r.range(1, Math.min(2, N - 2)) : r.range(1, N - 2))]);
   const liar = level.liars ? r.pick(innocents) : -1;
+  // On harder levels the one who did it may carry a copy of another party's pass, and have it
+  // read at a post near the scene on the way in.
+  let fraud = null;
+  if (level.fraud && r.chance(level.fraud, 6)) {
+    const posts = station.places.filter(place => READERS.has(place.kind) && place.id !== scene).map(place => place.id).sort((a, b) => walk(a, scene) - walk(b, scene));
+    if (posts.length) fraud = { mark: r.pick(innocents), reader: r.pick(posts.slice(0, 3)) };
+  }
   const taken = new Set();
-  people.forEach((person, k) => { person.holder = holders.has(k); person.owner = owners.has(k); person.liar = k === liar; person.routes = []; person.alibi = null; person.custody = null; });
+  people.forEach((person, k) => { person.holder = holders.has(k); person.owner = owners.has(k); person.liar = k === liar; person.copied = Boolean(fraud) && fraud.mark === k; person.routes = []; person.alibi = null; person.custody = null; });
   let timed = 0;
   const turn = r.shuffle(innocents);
   for (const k of turn) {
@@ -171,6 +194,8 @@ function drawPlan(r, station, level, setting, stops, cast) {
     if (!person.alike) person.routes.push('look');
     if (!person.holder) person.routes.push('access');
     if (!person.owner) person.routes.push('tie');
+    if (!person.traced) person.routes.push('trace');
+    if (person.copied) person.routes.push('copied');
     // Records of where they were: by pass, by body, or by a signed duty sheet. Someone with a
     // private errand to hide was not on duty.
     const kinds = r.shuffle(person.liar ? ['pass', 'body'] : ['pass', 'body', 'duty']);
@@ -215,7 +240,7 @@ function drawPlan(r, station, level, setting, stops, cast) {
     const kinds = r.shuffle(frame.tie.kinds);
     [...owners].forEach((k, i) => { people[k].dealing = { kind: kinds[i][0], ref: ref('D'), value: kinds[i][0] }; });
   }
-  return { culprit, liar, firstStart, lastStart };
+  return { culprit, liar, fraud, firstStart, lastStart };
 }
 
 // ---------- 5. time ----------
@@ -224,7 +249,14 @@ function drawTime(r, station, setting, stops, cast, plan) {
   const visitable = stops.all.filter(id => id !== scene), staffed = new Set(stops.counters);
   for (const person of people) {
     const pins = [];
-    if (person.guilty) pins.push({ x: scene, from: start, to: start + minutes - 1, tag: 'act' });
+    if (person.guilty) {
+      if (plan.fraud) {
+        const post = plan.fraud.reader, to = start - walk(post, scene) - r.range(0, 1), from = to - r.range(0, 1);
+        if (from < 0) return false;
+        pins.push({ x: post, from, to, tag: 'approach' });
+      }
+      pins.push({ x: scene, from: start, to: start + minutes - 1, tag: 'act' });
+    }
     if (person.alibi) pins.push({ x: person.alibi.x, from: person.alibi.from, to: person.alibi.to, tag: 'alibi', pass: person.alibi.pass, body: person.alibi.body });
     if (person.custody) {
       const desk = person.custody.x;
@@ -279,6 +311,13 @@ function drawPool(r, station, level, setting, stops, cast, plan, options) {
   const someLook = person => pickLook(person.look, r.sample(LOOK_KEYS, r.range(1, 2)));
   // What a witness says of someone: enough to pick them out, or on harder levels one thing only.
   const noticed = person => r.chance(level.vague, 6) ? pickLook(person.look, [r.pick(LOOK_KEYS)]) : { ...person.mark };
+  // What the keeper who took a copied pass noticed of the customer: one thing, and not one that picks them out.
+  const glanced = person => {
+    const keys = r.shuffle(LOOK_KEYS.filter(key => people.some(other => other !== person && other.look[key] === person.look[key])));
+    const key = keys.find(other => !(other in glimpse) && !(cast.trace && other in cast.trace)) || keys[0];
+    return key ? pickLook(person.look, [key]) : { ...glimpse };
+  };
+  const copiedPass = plan.fraud ? people[plan.fraud.mark].p : -1;
   const tradingAt = (x, stay) => { for (let m = stay.from; m <= stay.to; m++) if (!station.openAt(x, clock + m)) return false; return TILLS.has(station.place(x).kind); };
 
   // What everyone tells the Examiner, and where it is false.
@@ -289,7 +328,14 @@ function drawPool(r, station, level, setting, stops, cast, plan, options) {
     const act = person.stays.findIndex(stay => stay.tag === (person.guilty ? 'act' : 'alibi'));
     let end = act;
     while (person.stays[end + 1] && person.stays[end + 1].tag === 'custody') end++;
-    const earlier = person.stays[act - 1], later = person.stays[end + 1];
+    // Where the copy was used is left out of the account too: the post by the scene, and the till before it.
+    let first = act;
+    if (person.guilty && plan.fraud && person.stays[act - 1] && person.stays[act - 1].tag === 'approach') {
+      first--; person.stays[first].copy = true;
+      const before = person.stays[first - 1];
+      if (before && before.tag === 'visit' && tradingAt(before.x, before) && r.chance(2, 3)) { first--; before.copy = true; }
+    }
+    const earlier = person.stays[first - 1], later = person.stays[end + 1];
     const hidden = [earlier ? earlier.to + 1 : 0, later ? later.from - 1 : HORIZON - 1];
     const been = new Set(person.stays.map(stay => stay.x));
     const counters = station.places.filter(place => place.staffed && !been.has(place.id) && place.id !== scene && stops.open(place.id)).map(place => place.id);
@@ -324,7 +370,11 @@ function drawPool(r, station, level, setting, stops, cast, plan, options) {
     for (const stay of person.stays) {
       if (stay.tag === 'act' || stay.tag === 'custody') continue;
       const kind = station.place(stay.x).kind;
-      if (tradingAt(stay.x, stay)) for (const t of stay.pass || [r.range(stay.from, stay.to)]) sales.push({ k, stay, x: stay.x, t, planned: Boolean(stay.pass) });
+      // A copy reads as its original, in a second issue.
+      if (stay.copy) {
+        if (stay.tag === 'approach') add('ping', { p: copiedPass, x: stay.x, t: r.range(stay.from, stay.to), copy: true }, k, 'base');
+        else sales.push({ k, stay, x: stay.x, t: r.range(stay.from, stay.to), planned: false, copy: true });
+      } else if (tradingAt(stay.x, stay)) for (const t of stay.pass || [r.range(stay.from, stay.to)]) sales.push({ k, stay, x: stay.x, t, planned: Boolean(stay.pass) });
       else if (READERS.has(kind)) for (const t of stay.pass || [stay.from]) add('ping', { p: person.p, x: stay.x, t }, k, stay.pass ? `pass:${k}` : `ping:${pool.length}`);
     }
   });
@@ -337,13 +387,13 @@ function drawPool(r, station, level, setting, stops, cast, plan, options) {
   const accounts = [];
   for (const sale of clear) {
     const person = people[sale.k], place = station.place(sale.x), goods = GOODS[place.trade] || GOODS.other;
-    const keeper = place.staffed, route = sale.planned ? `pass:${sale.k}` : keeper ? `till:${sale.k}:${accounts.length}` : `sale:${pool.length}`;
-    const entry = add('sale', { p: person.p, x: sale.x, t: sale.t, goods: r.pick(goods) }, sale.k, route);
+    const keeper = place.staffed, route = sale.copy ? 'base' : sale.planned ? `pass:${sale.k}` : keeper ? `till:${sale.k}:${accounts.length}` : `sale:${pool.length}`;
+    const entry = add('sale', { p: sale.copy ? copiedPass : person.p, x: sale.x, t: sale.t, goods: r.pick(goods), ...(sale.copy ? { copy: true } : {}) }, sale.k, route);
     if (!keeper) continue;
     // The keeper remembers the customer, roughly when, and no other party's sale falls in that span.
     let t1 = Math.max(sale.stay.from, sale.t - r.range(1, 3)), t2 = Math.min(sale.stay.to, sale.t + r.range(1, 3));
     for (const other of clear) if (other.x === sale.x && other.k !== sale.k) { if (other.t < sale.t) t1 = Math.max(t1, other.t + 1); else t2 = Math.min(t2, other.t - 1); }
-    accounts.push(add('served', { x: sale.x, t1, t2, look: noticed(person) }, sale.k, sale.planned ? `till:${sale.k}:${accounts.length}` : route, { sale: entry }));
+    accounts.push(add('served', { x: sale.x, t1, t2, look: sale.copy ? glanced(person) : noticed(person) }, sale.k, sale.copy ? `copy:${accounts.length}` : sale.planned ? `till:${sale.k}:${accounts.length}` : route, { sale: entry }));
   }
 
   // Body layer: keepers, service units and the parties themselves.
@@ -375,12 +425,19 @@ function drawPool(r, station, level, setting, stops, cast, plan, options) {
   people.forEach((person, k) => {
     add('booking', { n: person.n, p: person.p }, k, `book:${k}`, { at: stops.offices[k % stops.offices.length] });
     if (person.alibi && person.alibi.duty) add('duty', { n: person.n, x: person.alibi.x, t1: person.alibi.duty[0], t2: person.alibi.duty[1] }, k, `duty:${k}`);
-    if (options.reader) add('watch', { p: person.p, b: person.b, x: stops.readers[k % stops.readers.length] }, k, `watch:${k}`);
+    // Today a reader reads whoever walks within reach of it, and anyone with something to hide goes unread.
+    const posts = options.reader ? station.figure(person.figure).readers || [] : [];
+    if (posts.length && (person.guilty || person.liar)) add('shy', { b: person.b, x: posts[0][0] }, k, 'base', { at: posts[0][0] });
+    else if (posts.length) add('watch', { p: person.p, b: person.b, x: posts[0][0] }, k, 'base', { at: posts[0][0] });
   });
 
   // The scene: two records of how it was done, and what a passing unit saw of who did it.
   add('mark', { how: how.id, form: 'log' }, -1, 'base', { at: scene });
   add('mark', { how: how.id, form: 'note' }, -1, 'base', { at: scene });
+  // What the scene itself shows to someone who stands at it: the fixture, and what was left behind.
+  add('mark', { how: how.id, form: 'sight' }, -1, 'base', { at: scene });
+  if (cast.trace) add('trace', { form: 'look', look: { ...cast.trace } }, -1, 'base', { at: scene });
+  if (plan.fraud) add('trace', { form: 'card', p: copiedPass }, -1, 'base', { at: scene });
   add('glimpse', { x: scene, t: r.range(start, start + minutes - 1), look: { ...glimpse }, unit: unit() }, -1, 'base', { at: scene });
   // Registers, each kept twice: by name on paper and by pass at a reader.
   const sorted = list => [...list].sort((a, b) => a - b);
@@ -425,17 +482,16 @@ function reveal(r, station, level, setting, cast, plan, drawn, truth, options) {
   const about = name => pool[bundles.get(name)[0]].about;
 
   // The planned proof: who holds which pass, one counter where each was served, and both of each innocent's ways out.
-  // Where the reader join is switched on, about half the parties are joined that way instead.
-  const firstCounter = new Set(options.reader ? people.map((_person, k) => k).filter(() => r.chance(1, 2)) : []);
+  // A party who can be watched at a reader today is joined there instead, and a keeper who took a copied pass is heard.
+  const joined = new Set(pool.filter(entry => entry.kind === 'watch').map(entry => entry.about));
   for (const name of bundles.keys()) {
     const k = about(name), type = kind(name);
-    if (type === 'book' || type === 'pass' || type === 'body' || type === 'duty') set(name, true);
-    else if (type === 'watch' && firstCounter.has(k)) set(name, true);
-    else if (type === 'till' && !firstCounter.has(k)) { firstCounter.add(k); set(name, true); }
+    if (type === 'book' || type === 'pass' || type === 'body' || type === 'duty' || type === 'copy') set(name, true);
+    else if (type === 'till' && !joined.has(k)) { joined.add(k); set(name, true); }
   }
   const spare = () => r.shuffle([...bundles.keys()].filter(name => bundles.get(name).some(i => !shown[i])));
   if (!proves(-1)) {
-    for (const name of spare()) { if (kind(name) !== 'till' && kind(name) !== 'told' && kind(name) !== 'watch') continue; set(name, true); if (proves(-1)) break; }
+    for (const name of spare()) { if (kind(name) !== 'till' && kind(name) !== 'told') continue; set(name, true); if (proves(-1)) break; }
     if (!proves(-1)) return { fail: 'unproved' };
   }
   // A second route: any single record may be missed.
@@ -480,7 +536,7 @@ function reveal(r, station, level, setting, cast, plan, drawn, truth, options) {
   let padded = 0;
   for (const k of behind.slice(0, Math.max(0, r.range(0, others.length) - ahead.length))) {
     const goal = count(plan.culprit) + r.range(level.spare[0], level.spare[1]);
-    const loose = r.shuffle(pool.map((_entry, i) => i).filter(i => !shown[i] && pool[i].about === k && REASONED.has(pool[i].kind) && pool[i].kind !== 'watch'));
+    const loose = r.shuffle(pool.map((_entry, i) => i).filter(i => !shown[i] && pool[i].about === k && REASONED.has(pool[i].kind)));
     for (const i of loose) {
       if (count(k) >= goal) break;
       shown[i] = true; padded++;
@@ -501,13 +557,13 @@ function assemble(seed, level, attempt, station, setting, stops, cast, plan, dra
   const located = pool.map((entry, i) => {
     if (!revealed.shown[i]) return null;
     const f = entry.f;
-    const where = { ping: ['reader', f.x], sale: ['till', f.x], served: ['keeper', f.x], seen: ['keeper', f.x], absent: ['keeper', f.x], unit: ['unit', f.x], glimpse: ['unit', f.x], duty: ['paper', f.x], booking: ['paper', entry.at], watch: ['reader', f.x], mark: ['scene', entry.at], access: [f.layer === 'n' ? 'paper' : 'reader', entry.at], tie: [f.layer === 'n' ? 'paper' : 'reader', entry.at], said: ['party', null], told: ['party', null] }[entry.kind];
+    const where = { ping: ['reader', f.x], sale: ['till', f.x], served: ['keeper', f.x], seen: ['keeper', f.x], absent: ['keeper', f.x], unit: ['unit', f.x], glimpse: ['unit', f.x], duty: ['paper', f.x], booking: ['paper', entry.at], watch: ['live', f.x], shy: ['live', f.x], trace: ['trace', entry.at], mark: [f.form === 'sight' ? 'trace' : 'scene', entry.at], access: [f.layer === 'n' ? 'paper' : 'reader', entry.at], tie: [f.layer === 'n' ? 'paper' : 'reader', entry.at], said: ['party', null], told: ['party', null] }[entry.kind];
     const who = where[0] === 'keeper' ? keeper(where[1]) : where[0] === 'party' ? people[cast.order.bodies[f.s]].figure : null;
     const time = f.t ?? f.t1 ?? (f.rows && f.rows[0] && f.rows[0].t) ?? 0;
     return { entry, kind: entry.kind, src: where[0], at: where[1], who, f, time };
   }).filter(Boolean);
   // A fixed order, so that a record keeps its id from one run to the next.
-  const keys = ({ kind, at, time, f }, i) => [ORDER.indexOf(kind), placeRank.get(at) ?? -1, time, f.s ?? f.p ?? f.n ?? -1, f.form === 'note' || f.layer === 'p' ? 1 : 0, f.how || '', i];
+  const keys = ({ kind, at, time, f }, i) => [ORDER.indexOf(kind), placeRank.get(at) ?? -1, time, f.s ?? f.p ?? f.n ?? f.b ?? -1, f.form === 'sight' || f.form === 'card' ? 2 : f.form === 'note' || f.layer === 'p' ? 1 : 0, f.how || '', i];
   const ranked = located.map((record, i) => ({ record, key: keys(record, i) }));
   ranked.sort((a, b) => { for (let i = 0; i < a.key.length; i++) if (a.key[i] !== b.key[i]) return a.key[i] < b.key[i] ? -1 : 1; return 0; });
   located.splice(0, located.length, ...ranked.map(({ record }) => record));
@@ -571,13 +627,15 @@ function assemble(seed, level, attempt, station, setting, stops, cast, plan, dra
       stays: people.map(person => person.stays.map(stay => ({ x: stay.x, from: stay.from, to: stay.to, tag: stay.tag }))),
       lies: drawn.lies.map(lie => ({ body: lie.who, x: lie.x, t1: lie.t1, t2: lie.t2 })),
       routes: people.map(person => [...person.routes]),
+      // A copied pass: whose it is, and the post where the copy was read on the way in.
+      fraud: plan.fraud ? { mark: plan.fraud.mark, reader: plan.fraud.reader } : null,
       about,
     },
     meta: { attempt, solves: revealed.solves, trimmed: revealed.trimmed, blurred: revealed.blurred, padded: revealed.padded, pool: pool.length },
   };
   // The shape of the deduction, for telling cases apart: how each innocent's name, pass and body fall.
   const shape = people.filter(person => !person.guilty).map(person => `${revealed.why.n[person.n]}/${revealed.why.p[person.p]}/${revealed.why.b[person.b]}`).sort().join(' ');
-  made.meta.shape = `${frame.id}|${variant.id}|${scenePlace.sector}|${plan.liar >= 0 ? 'liar' : 'none'}|${shape}`;
+  made.meta.shape = `${frame.id}|${variant.id}|${scenePlace.sector}|${plan.liar >= 0 ? 'liar' : 'none'}|${plan.fraud ? 'copy' : 'own'}|${shape}`;
   return made;
 }
 
@@ -609,8 +667,8 @@ function attemptCase(seed, attempt, level, station, options) {
 
 /**
  * Generate the case for a seed. `options` may give { level, frame, reader, attempts, check, trace }:
- * `level` is easy, standard or hard; `frame` forces theft or killing; `reader` switches on the
- * later-phase join in which a pass is watched printing at a reader; `check: false` skips the
+ * `level` is easy, standard or hard; `frame` forces theft or killing; `reader: false` leaves
+ * out what can only be watched at a reader today; `check: false` skips the
  * checker (for measuring it); `trace` is an array that receives the reason for every attempt
  * that was thrown away.
  */

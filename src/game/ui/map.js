@@ -41,9 +41,9 @@ export function createMapMarks({ session, shell, field, world }) {
     for (const lead of placeLeads(made, state)) {
       const place = field.place(lead.place);
       if (!place) continue;
-      const open = lead.ready > 0;
+      const waiting = lead.ready + lead.look + lead.live, open = waiting > 0;
       add('path', { d: diamond(place.x, place.z, open ? 3.4 : 2.2), fill: open ? '#f0b57c' : 'none', stroke: open ? '#16242a' : '#f0b57c', 'stroke-width': open ? .7 : .8, opacity: open ? 1 : .7 }, deckOf(place))
-        .append(Object.assign(document.createElementNS(NS, 'title'), { textContent: `${place.name}: ${open ? `${lead.ready} to read` : 'read'}` }));
+        .append(Object.assign(document.createElementNS(NS, 'title'), { textContent: `${place.name}: ${open ? `${waiting} waiting` : 'read'}` }));
     }
     const scene = field.place(made.scene);
     if (scene) add('path', { d: `M${scene.x - 3.6} ${scene.z - 3.6}L${scene.x + 3.6} ${scene.z + 3.6}M${scene.x + 3.6} ${scene.z - 3.6}L${scene.x - 3.6} ${scene.z + 3.6}`, stroke: '#f6e2c4', 'stroke-width': 1.1, fill: 'none' }, deckOf(scene));

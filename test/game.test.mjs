@@ -22,7 +22,7 @@ const fixedClock = () => new Date(Date.UTC(2026, 10, 28, 15, 0, 0));
 function workTheClaim(session) {
   for (let round = 0; round < 6; round++) {
     let moved = false;
-    for (const lead of placeLeads(session.made, session.state)) if (lead.ready) {
+    for (const lead of placeLeads(session.made, session.state)) if (lead.ready || lead.look || lead.live) {
       for (const item of session.made.items) if (item.at === lead.place && !item.who && !session.state.found.includes(item.id)) {
         if (session.dispatch({ type: 'discover', item: item.id }).some(event => event.type === 'found')) moved = true;
       }
@@ -58,7 +58,7 @@ test('a whole claim can be worked through the session at every level, and the li
     session.on(events => heard.push(...events));
     workTheClaim(session);
     assert.equal(session.state.found.length, made.items.length, `${level}: every record can be reached through the leads`);
-    assert.ok(placeLeads(session.made, session.state).every(lead => lead.ready === 0 && lead.found === lead.total));
+    assert.ok(placeLeads(session.made, session.state).every(lead => lead.ready === 0 && lead.look === 0 && lead.live === 0 && lead.found === lead.total));
     assert.ok(peopleLeads(session.made, session.state).every(person => person.open === 0));
     assert.ok(heard.some(event => event.type === 'found') && heard.some(event => event.type === 'answered'));
     // A wrong Finding first: it uses a filing and closes nothing.

@@ -4,7 +4,7 @@
  * of and how far it is to be trusted. Pure logic over a case and its state: nothing here
  * draws, and nothing here looks at the truth.
  */
-import { availableAt, availableTopics, cardsHeld, solve, stationOf } from '../case/index.js';
+import { availableAt, availableTopics, tracesAt, liveAt, cardsHeld, solve, stationOf } from '../case/index.js';
 
 const speakerOf = item => item.src === 'party' || item.src === 'keeper' ? item.who : null;
 
@@ -18,6 +18,8 @@ export function layersOf(item) {
     case 'watch': return ['pass', 'body'];
     case 'access': case 'tie': return [item.f.layer === 'n' ? 'name' : 'pass'];
     case 'mark': return ['scene'];
+    case 'trace': return ['scene', item.f.form === 'card' ? 'pass' : 'body'];
+    case 'shy': return ['body'];
     default: return ['docket'];
   }
 }
@@ -29,15 +31,28 @@ const KIND_LABELS = {
   access: 'Access register', tie: 'Register', mark: 'At the scene', said: 'Party, own account', told: 'Party, about another',
 };
 /** A short name for the kind of record, as a heading. */
-export const kindLabel = item => KIND_LABELS[item.kind] || item.kind;
+export function kindLabel(item) {
+  if (item.f && item.f.copy) return item.kind === 'sale' ? 'Till, second issue' : 'Reader, second issue';
+  if (item.kind === 'mark' && item.src === 'trace') return 'The fixture, as it stands';
+  if (item.kind === 'trace') return item.f.form === 'card' ? 'Found at the scene' : 'Left at the scene';
+  if (item.kind === 'shy') return 'Reader watch';
+  return KIND_LABELS[item.kind] || item.kind;
+}
 
 /**
  * How far a record is to be trusted, by the rules the player is told: `rule` is the number
  * of the trust rule that governs it and `words` a reminder of it.
  */
-export function trustOf(item) {
+export function trustOf(item, made = null) {
   if (item.kind === 'said') return { rule: 3, level: 'none', words: 'Their own account. It proves nothing.' };
   if (item.kind === 'told') return { rule: 4, level: 'weak', words: 'Holds, unless the speaker is the one who did it.' };
+  if (item.kind === 'shy') return { rule: 10, level: 'none', words: 'Seen with your own eyes. Going unread means something to hide, and proves nothing more.' };
+  if (item.kind === 'watch') return { rule: 10, level: 'true', words: 'Seen with your own eyes: that pass was in that hand.' };
+  if (item.f && item.f.copy) return { rule: 9, level: 'copy', words: 'A second issue is a copy. It was in the hand of the one who did it, not of the pass\'s holder.' };
+  if (item.kind === 'trace') return { rule: 8, level: 'true', words: item.f.form === 'card' ? 'Left by the one who did it. Nobody copies their own pass.' : 'Left by the one who did it.' };
+  if (item.kind === 'mark' && item.src === 'trace') return { rule: 1, level: 'true', words: 'What the scene shows. True, but narrow.' };
+  // A keeper asked about a till line that a second issue paid.
+  if (item.kind === 'served' && made && made.items.some(sale => sale.id === item.needs[0] && sale.f.copy)) return { rule: 2, level: 'vague', words: 'Honest, but vague. The pass that paid here was a second issue.' };
   if (item.src === 'keeper') return { rule: 2, level: 'vague', words: 'Honest, but vague about the time and what was seen.' };
   if (item.kind === 'claim') return { rule: 0, level: 'docket', words: 'The claim as lodged. The claimant\'s belief is not record.' };
   if (item.brief) return { rule: 7, level: 'docket', words: 'Issued with the docket.' };
@@ -79,9 +94,11 @@ export function placesIn(item) {
 }
 
 /**
- * Where records wait. One row for every place that holds a record which is read there and
- * not asked of a person: `{place, total, found, ready}`. `ready` counts the records that can
- * be read now. The docket's own records are already in hand and are not counted.
+ * Where records wait. One row for every place that holds a record which is found there and
+ * not asked of a person: `{place, total, found, ready, look, live}`. `ready` counts the
+ * records that can be read now, `look` what still lies at a scene to be looked at, and `live`
+ * the parties still to be watched for at a reader. The docket's own records are already in
+ * hand and are not counted.
  */
 export function placeLeads(made, state) {
   const found = new Set(state.found), rows = new Map();
@@ -92,7 +109,11 @@ export function placeLeads(made, state) {
     row.total++;
     if (found.has(item.id)) row.found++;
   }
-  for (const row of rows.values()) row.ready = availableAt(made, state, row.place).length;
+  for (const row of rows.values()) {
+    row.ready = availableAt(made, state, row.place).length;
+    row.look = tracesAt(made, state, row.place).filter(trace => !trace.found).length;
+    row.live = liveAt(made, state, row.place).filter(watch => !watch.found).length;
+  }
   return [...rows.values()];
 }
 
@@ -160,19 +181,20 @@ export function unlinked(made, state) {
  * What the office's own reasoning makes of the records in hand, for the clerk's pointer.
  * It runs the solver the cases are planned with over nothing but what the player has found,
  * so it can never say more than the player could work out. Returns
- * `{solved, open: {body, pass, name}, parties, unread, unasked}`: how many of each layer
- * are still open, and how much is left to read and to ask.
+ * `{solved, open: {body, pass, name}, parties, unread, unasked, unseen}`: how many of each
+ * layer are still open, and how much is left to read, to ask, and to look at or watch for.
  */
 export function standing(made, state, manifest) {
   const station = stationOf(manifest), found = new Set(state.found);
   const items = made.items.filter(item => found.has(item.id));
   const looks = made.bodies.map(id => station.figure(id).wardrobe);
   const result = solve({ parties: made.parties, scene: made.scene, span: made.span, minutes: made.minutes, looks }, items, station);
-  const unread = placeLeads(made, state).reduce((sum, row) => sum + row.ready, 0);
+  const leads = placeLeads(made, state);
+  const unread = leads.reduce((sum, row) => sum + row.ready, 0), unseen = leads.reduce((sum, row) => sum + row.look + row.live, 0);
   const unasked = peopleLeads(made, state).reduce((sum, row) => sum + row.open, 0);
   return {
     solved: Boolean(result.solved),
     open: { body: result.open.b.length, pass: result.open.p.length, name: result.open.n.length },
-    parties: made.parties, unread, unasked,
+    parties: made.parties, unread, unasked, unseen,
   };
 }
