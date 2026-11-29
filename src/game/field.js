@@ -5,15 +5,14 @@
  */
 import { describeLook, tracesAt, liveAt } from '../case/index.js';
 import { placeLeads, peopleLeads } from './leads.js';
-import { READER_REACH, READER_REACH_BAKED, READER_FLOOR } from '../places.js';
+import { READER_REACH, READER_REACH_BAKED, READER_FLOOR, markerSpots } from '../places.js';
 import { sectorAt } from '../navigation.js';
 import { CONCOURSE_LEVELS } from '../concourse-levels.js';
 
 const REACH_PLACE = 3.7, REACH_AIMED = 4.6, REACH_NEAR = 2.3, AIM_RANGE = 18, FILE_REACH = 6;
 // A marker is looked at from beside it. A reader is watched from anywhere on its floor within sight of it.
 const REACH_MARKER = 1.25, WATCH_RANGE = 18, WAIT_LIMIT = 900;
-// Where the office sets its markers about the point a visitor stands at: metres to the right, metres ahead.
-const MARKER_SPOTS = [[-1.05, .7], [1.05, .7], [0, 1.25], [-1.5, -.2], [1.5, -.2], [-.8, -1.1], [.8, -1.1], [0, -1.4]];
+
 const SECTOR_WORDS = { concourse: 'the concourse', observation: 'the observation gallery', market: 'the Exchange', docks: 'the transit docks' };
 const capital = text => text.charAt(0).toUpperCase() + text.slice(1);
 const stripTags = text => String(text).replace(/<[^>]+>/g, '').replace(/&amp;/g, '&');
@@ -31,20 +30,6 @@ export function createField({ session, station, manifest, world, interactions, h
   // What lies at the scene, one marker each, and the parties still to be watched for at a reader.
   let markers = [], watches = [], markersFor = null;
 
-  /** Open deck about the scene for the office's markers: the same points for the same claim. */
-  function markerPoints(scene, count) {
-    const { x, y, z, yaw } = scene.stand, nav = world.navigation, points = [];
-    for (const [right, ahead] of MARKER_SPOTS) {
-      if (points.length === count) break;
-      const px = x + Math.cos(yaw) * right - Math.sin(yaw) * ahead, pz = z - Math.sin(yaw) * right - Math.cos(yaw) * ahead;
-      const floor = nav?.heightAt(px, pz, y);
-      if (nav && (!Number.isFinite(floor) || Math.abs(floor - y) > .3 || !nav.canWalk(px, pz, floor))) continue;
-      points.push({ x: px, y: Number.isFinite(floor) ? floor : y, z: pz });
-    }
-    // A scene hemmed in on every side still gets its markers, in a row at the visitor's feet.
-    for (let i = points.length; i < count; i++) points.push({ x: x + Math.cos(yaw) * (i - (count - 1) / 2) * .45, y, z: z - Math.sin(yaw) * (i - (count - 1) / 2) * .45 });
-    return points;
-  }
 
   function refresh() {
     stale = false;
@@ -64,7 +49,7 @@ export function createField({ session, station, manifest, world, interactions, h
     }
     layer.setRings(rings);
     const scene = places.get(made.scene), traces = scene ? tracesAt(made, state, made.scene) : [];
-    if (markersFor !== made) { markersFor = made; markers = scene ? markerPoints(scene, traces.length).map((point, i) => ({ ...point, id: traces[i].id, number: i + 1, found: false })) : []; }
+    if (markersFor !== made) { markersFor = made; markers = scene ? markerSpots(scene.stand, world.navigation, traces.length).map((point, i) => ({ ...point, id: traces[i].id, number: i + 1, found: false })) : []; }
     markers.forEach((marker, i) => { marker.found = traces[i].found; });
     layer.setMarkers(markers);
     watches = [];

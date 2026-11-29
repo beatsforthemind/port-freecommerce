@@ -17,7 +17,10 @@ export function createHud({ isTouch, onCasebook, onStopGuide }) {
   const touchBook = h('button.xr-touch-book', { type: 'button', hidden: true, 'aria-label': 'Open the casebook', onclick: onCasebook }, 'C');
   // Shown while the Examiner stands where a reader can be watched.
   const watch = h('div.xr-watch', { hidden: true, role: 'status' });
-  const root = h('div.xr-hud', { hidden: true }, claim, aim, way, watch, touchBook);
+  // What a watched reader has just printed, or failed to. It stays up long enough to be read.
+  const printHead = h('b', {}), printWords = h('span', {});
+  const print = h('div.xr-print', { hidden: true, role: 'status' }, printHead, printWords);
+  const root = h('div.xr-hud', { hidden: true }, claim, aim, way, watch, print, touchBook);
   host.append(root);
   // The station goes dark for a moment while the Examiner waits.
   const veilWords = h('p', {}), veil = h('div.xr-veil', { 'aria-live': 'polite' }, veilWords);
@@ -26,11 +29,11 @@ export function createHud({ isTouch, onCasebook, onStopGuide }) {
   const guide = document.querySelector('#help-dialog .controls-list');
   const guideRow = guide ? h('p', {}, h('span', {}, 'Casebook, with a claim open'), h('b', {}, 'C')) : null;
   if (guideRow) guide.append(guideRow);
-  let lastAim = '', lastWay = '', lastTurn = null, lastRef = '', lastCount = -1, lastWatch = '';
+  let lastAim = '', lastWay = '', lastTurn = null, lastRef = '', lastCount = -1, lastWatch = '', printTimer = 0;
 
   return {
     /** Shows or hides the whole layer: it is there only while a claim is open. */
-    show(on) { root.hidden = !on; touchBook.hidden = !(on && isTouch); document.body.classList.toggle('examining', Boolean(on)); },
+    show(on) { root.hidden = !on; if (!on) { print.hidden = true; root.classList.remove('xr-printing'); } touchBook.hidden = !(on && isTouch); document.body.classList.toggle('examining', Boolean(on)); },
     setClaim(ref, unseen) {
       if (ref !== lastRef) { claimWords.textContent = ref; lastRef = ref; }
       if (unseen !== lastCount) { count.hidden = !unseen; count.textContent = unseen ? `+${unseen}` : ''; lastCount = unseen; }
@@ -60,6 +63,15 @@ export function createHud({ isTouch, onCasebook, onStopGuide }) {
       watch.hidden = !words;
       watch.textContent = lastWatch;
     },
+    /** Shows what the reader printed for ten seconds: a heading and the record's words. */
+    showPrint(head, words) {
+      printHead.textContent = head;
+      printWords.textContent = words;
+      print.hidden = false;
+      root.classList.add('xr-printing');
+      clearTimeout(printTimer);
+      printTimer = setTimeout(() => { print.hidden = true; root.classList.remove('xr-printing'); }, 10000);
+    },
     /**
      * Darkens the station, runs `during` while nothing can be seen, and lightens it again.
      * Resolves when the station is back in view.
@@ -74,6 +86,6 @@ export function createHud({ isTouch, onCasebook, onStopGuide }) {
         veil.classList.remove('xr-veil-on');
       }
     },
-    dispose() { root.remove(); veil.remove(); guideRow?.remove(); document.body.classList.remove('examining'); },
+    dispose() { clearTimeout(printTimer); root.remove(); veil.remove(); guideRow?.remove(); document.body.classList.remove('examining'); },
   };
 }

@@ -100,7 +100,8 @@ export async function createGame({ shell, interactions, storage, world, visit })
       const seconds = world.reducedMotion ? due.seconds + .5 : due.seconds - 4;
       if (seconds <= 0) return;
       await hud.veil('You wait by the reader.', () => world.wait(seconds));
-      world.controls?.requestLock();
+      // A touch screen has no pointer to capture, and asking for one swallows its taps.
+      if (!isTouch) world.controls?.requestLock();
     },
     take(options) {
       if (options.resume) { if (!session.resume()) { sheets.openDesk({ message: 'The clerk cannot find that claim. It was drawn on an older register and has been closed.' }); return; } }
@@ -123,7 +124,7 @@ export async function createGame({ shell, interactions, storage, world, visit })
       if (!events.some(event => event.type === 'found')) return;
       const item = session.made.items.find(other => other.id === itemId);
       cues.play('paper');
-      shell.toast(`${item.kind === 'shy' ? 'THE READER STAYS SILENT' : 'THE READER PRINTS'} / ${plain(session.made, station, item.text)}`);
+      hud.showPrint(item.kind === 'shy' ? 'THE READER STAYS SILENT' : 'THE READER PRINTS', plain(session.made, station, item.text));
     },
   } });
   casebook = createCasebook({ session, station, shell, field, actions });

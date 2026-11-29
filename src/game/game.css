@@ -186,6 +186,9 @@
 .xr-watch{position:absolute;left:50%;top:98px;transform:translateX(-50%);padding:6px 12px 6px 26px;background:#0e1a20cc;border:1px solid #8fb8dc66;color:#cfe2f1;font-size:10.5px;letter-spacing:1.2px;max-width:calc(100vw - 32px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .xr-watch::before{content:'';position:absolute;left:11px;top:50%;width:7px;height:7px;margin-top:-3.5px;border-radius:50%;background:#8fb8dc;animation:xr-watching 1.6s ease-in-out infinite}
 @keyframes xr-watching{50%{opacity:.25}}
+.xr-print{position:absolute;left:50%;top:136px;transform:translateX(-50%);width:max-content;max-width:min(560px,calc(100vw - 32px));display:grid;gap:5px;padding:11px 15px;background:#0e1a20ee;border:1px solid #8fb8dc99;border-left-width:3px;text-align:left}
+.xr-print b{font-size:9.5px;letter-spacing:1.6px;color:#8fb8dc;font-weight:600}
+.xr-print span{font-size:13.5px;line-height:1.5;color:#ecebdd}
 /* The station goes dark while the Examiner waits. */
 .xr-veil{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:#04080b;opacity:0;pointer-events:none;transition:opacity .38s ease}
 .xr-veil p{margin:0;font-size:15px;letter-spacing:2px;text-transform:uppercase;color:#d9cdb6}
@@ -209,7 +212,8 @@
   .xr-lead-count{grid-column:1}
   .xr-hud-claim{left:6vw;top:190px}
   .xr-way{top:104px;font-size:11px}
-  .xr-watch{top:138px;font-size:9.5px}
+  .xr-watch{top:246px;left:6vw;transform:none;font-size:9.5px;max-width:88vw}
+  .xr-print{top:282px;left:6vw;right:6vw;transform:none;width:auto;max-width:none}
   .xr-verdict{font-size:36px}
   .xr-foot-actions .enter-button{width:100%}
 }
@@ -228,6 +232,8 @@
   .xr-touch-book{bottom:148px}
   .xr-way{top:52px}
   .xr-watch{top:84px}
+  .xr-print{top:116px;max-width:min(520px,56vw)}
+  .xr-printing .xr-aim{visibility:hidden}
 }
 .touch-device .xr-action,.touch-device .xr-filter,.touch-device .xr-guide{min-height:44px}
 .touch-device .xr-star,.touch-device .xr-tray-close,.touch-device .xr-dialog .close-button{min-width:44px;min-height:44px}

@@ -145,6 +145,27 @@ export function standPoint(place, w) {
   return { x, y, z, yaw: PUBLIC_YAW[id] ?? (x < 0 ? -Math.PI / 2 : Math.PI / 2) };
 }
 
+// Where the claims office sets its markers about the point a visitor stands at: metres to the right, metres ahead.
+const MARKER_OFFSETS = Object.freeze([[-1.05, .7], [1.05, .7], [0, 1.25], [-1.5, -.2], [1.5, -.2], [-.8, -1.1], [.8, -1.1], [0, -1.4]]);
+
+/**
+ * Open deck about a standing point for `count` markers: `[{x, y, z}]`, the same points every
+ * time. Each is somewhere a visitor can walk to. A point hemmed in on every side still gets
+ * its markers, in a row at the visitor's feet.
+ */
+export function markerSpots(stand, navigation, count) {
+  const { x, y, z, yaw } = stand, points = [];
+  for (const [right, ahead] of MARKER_OFFSETS) {
+    if (points.length === count) break;
+    const px = x + Math.cos(yaw) * right - Math.sin(yaw) * ahead, pz = z - Math.sin(yaw) * right - Math.cos(yaw) * ahead;
+    const floor = navigation?.heightAt(px, pz, y);
+    if (navigation && (!Number.isFinite(floor) || Math.abs(floor - y) > .3 || !navigation.canWalk(px, pz, floor))) continue;
+    points.push({ x: px, y: Number.isFinite(floor) ? floor : y, z: pz });
+  }
+  for (let i = points.length; i < count; i++) points.push({ x: x + Math.cos(yaw) * (i - (count - 1) / 2) * .45, y, z: z - Math.sin(yaw) * (i - (count - 1) / 2) * .45, crowded: true });
+  return points;
+}
+
 /** `listPlaces` with a `stand` point on each place. */
 export function locatePlaces(w) {
   return listPlaces(w).map(place => Object.freeze({ ...place, stand: Object.freeze(standPoint(place, w)) }));
