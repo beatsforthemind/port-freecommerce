@@ -375,6 +375,15 @@ export function createDistricts({glow = null, signage = null} = {}) {
       out.x=probe.x;out.y=0;out.z=probe.z;out.yaw=probe.yaw;out.height=HUMAN_PROFILE.height*(.972+(i%5)*.014);
       return true;
     },
+    /** Where a commuter will be `seconds` from now if nobody delays them: `{x,y,z}` into `out`. */
+    locateCommuterAhead(id,seconds,out){
+      const i=commuterIndex(id);if(i<0)return false;
+      commuterBehavior.sample(i,(motionTime+seconds)*CROWD_PACE-lag[i],probe);
+      out.x=probe.x;out.y=0;out.z=probe.z;
+      return true;
+    },
+    /** Moves the shared timetable on by `seconds` at once, for a visitor who has stood and waited. */
+    advanceCommuters(seconds){if(seconds>0){motionTime+=seconds;lastCrowdUpdate=-Infinity;}},
     /** Takes one commuter out of the crowd, or puts them back. The shared timetable keeps running. */
     setCommuterHidden(id,hidden){
       const i=commuterIndex(id);if(i<0)return false;

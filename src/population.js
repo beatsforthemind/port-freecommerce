@@ -699,6 +699,7 @@ export function createPopulation({districtLayouts = [], promenadeRoutes = [], na
     get visibleActors(){return visibleActors;}, get submittedTriangles(){return submittedTriangles;}, get detailedActors(){return detailedActors;}});
   group.userData.population = stats;
   const actorsById=new Map(actors.map(a=>[a.id,a]));
+  const ahead={};
   return {group,update,stats,obstructs,
     /** Writes where a resident is now into `out` as `{x,y,z,yaw,height}` (y the floor, height the crown above it). False for an unknown id. */
     locate(id,out){
@@ -713,6 +714,20 @@ export function createPopulation({districtLayouts = [], promenadeRoutes = [], na
       // Redraw even where reduced motion would have kept the last frame.
       lastCameraX=Infinity;
       return true;
+    },
+    /** Where a resident will be `seconds` from now if nobody delays them: `{x,y,z}` into `out`. False for an unknown id. */
+    locateAhead(id,seconds,out){
+      const a=actorsById.get(id);if(!a)return false;
+      if(!a.journey){out.x=a.x;out.y=a.floor||0;out.z=a.z;return true;}
+      sampleJourney(a.journey,a.journeyClock+seconds*CROWD_PACE,ahead);
+      out.x=ahead.x;out.y=Number.isFinite(ahead.floor)?ahead.floor:a.floor||0;out.z=ahead.z;
+      return true;
+    },
+    /** Moves every timetable on by `seconds` at once, for a visitor who has stood and waited. */
+    advance(seconds){
+      if(!(seconds>0))return;
+      for(const a of actors)if(a.journey)a.journeyClock+=seconds*CROWD_PACE;
+      simulationTime+=seconds;lastBehaviorTime+=seconds;lastCameraX=Infinity;
     },
     // What each human resident wears, by the same id as the behaviour snapshot. Service units wear nothing.
     get wardrobes(){return actors.filter(a=>a.wardrobe).map(a=>({id:a.id,wardrobe:a.wardrobe}));},

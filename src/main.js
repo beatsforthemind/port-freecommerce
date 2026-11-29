@@ -660,6 +660,21 @@ export const world = {
     if (id.startsWith('commuter-')) return districts?.setCommuterHidden(id, hidden) ?? false;
     return false;
   },
+  /**
+   * Writes where a walking figure will be `seconds` from now into `out` as `{x, y, z}`, if
+   * nobody delays them. A figure who does not walk is where they are.
+   */
+  locateAhead(id, seconds, out) {
+    if (id.startsWith('resident-')) return population?.locateAhead(id, seconds, out) ?? false;
+    if (id.startsWith('commuter-')) return districts?.locateCommuterAhead(id, seconds, out) ?? false;
+    return world.locate(id, out);
+  },
+  /** The visitor stands and waits: every walking figure's day moves on by `seconds` at once. */
+  wait(seconds) {
+    if (!(seconds > 0)) return;
+    population?.advance(seconds);
+    districts?.advanceCommuters(seconds);
+  },
   /** `listener(dt, elapsed)` runs once a frame, after the station has moved and before it is drawn. Returns a function that removes it. */
   onFrame(listener) { frameListeners.add(listener); return () => frameListeners.delete(listener); },
   get scene() { return scene; },

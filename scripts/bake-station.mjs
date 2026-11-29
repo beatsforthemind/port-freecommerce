@@ -86,7 +86,8 @@ async function buildWorld() {
   const { CONCOURSE_LEVELS, PUBLIC_LIFT_SHAFTS } = await import(src('concourse-levels.js'));
   const { createPopulation } = await import(src('population.js'));
   // The naming of places is shared with the running app: src/places.js.
-  const { listPlaces } = await import(src('places.js'));
+  const { listPlaces, standPoint, READER_KINDS, READER_REACH_BAKED, READER_FLOOR } = await import(src('places.js'));
+  const { POPULATION_TIMETABLE_SECONDS, CROWD_PACE } = await import(src('population-timetable.js'));
   const glow = chameleon(), signage = chameleon();
   const station = createStation({ glow, signage });
   const districts = createDistricts({ glow, signage });
@@ -99,7 +100,7 @@ async function buildWorld() {
   for (const [what, list] of [['promenade keepers', station.keepers], ['Exchange stallkeepers', market && market.stallkeepers], ['resident wardrobes', population.wardrobes], ['commuter wardrobes', districts.commuterWardrobes]]) {
     if (!Array.isArray(list) || !list.length) throw new Error(`The station no longer publishes its ${what}.`);
   }
-  return { station, districts, market, navigation, population, sectorAt, ESCALATORS, ESCALATOR_SPEED, CONCOURSE_LEVELS, PUBLIC_LIFT_SHAFTS, listPlaces };
+  return { station, districts, market, navigation, population, sectorAt, ESCALATORS, ESCALATOR_SPEED, CONCOURSE_LEVELS, PUBLIC_LIFT_SHAFTS, listPlaces, standPoint, READER_KINDS, READER_REACH_BAKED, READER_FLOOR, period: POPULATION_TIMETABLE_SECONDS / CROWD_PACE };
 }
 
 // ---------- walking times: a flood over the walkable floors ----------
@@ -194,12 +195,43 @@ function walkingSeconds(w, places) {
   return { seconds, cells: cells.length };
 }
 
-function listFigures(w) {
-  const figures = [], stats = w.population.stats;
+// ---------- today's walks: which pass readers each figure comes within reach of ----------
+// The crowd repeats one timetable. Every walking figure is followed through one whole turn of
+// it, by the same look-ahead the game uses, and each reader they pass is listed with the
+// longest a visitor standing there could wait for them, in seconds.
+function readersPassed(w, places) {
+  const readers = places.filter(place => w.READER_KINDS.includes(place.kind)).map(place => ({ id: place.id, stand: w.standPoint(place, w) }));
+  const STEP_SECONDS = .25, steps = Math.round(w.period / STEP_SECONDS), at = { x: 0, y: 0, z: 0 };
+  return id => {
+    const ahead = id.startsWith('resident-') ? w.population.locateAhead : w.districts.locateCommuterAhead;
+    const passes = readers.map(() => []);
+    for (let step = 0; step < steps; step++) {
+      if (!ahead(id, step * STEP_SECONDS, at)) throw new Error(`The station cannot say where ${id} will be.`);
+      readers.forEach((reader, r) => {
+        if (Math.abs(at.y - reader.stand.y) > w.READER_FLOOR || Math.hypot(at.x - reader.stand.x, at.z - reader.stand.z) > w.READER_REACH_BAKED) return;
+        const list = passes[r], last = list[list.length - 1];
+        if (last && step - last[1] <= 1) last[1] = step; else list.push([step, step]);
+      });
+    }
+    const listed = [];
+    readers.forEach((reader, r) => {
+      const list = passes[r];
+      if (!list.length) return;
+      // The longest gap between two passes, counting the one that runs round the end of the timetable.
+      let wait = list[0][0] + steps - list[list.length - 1][1];
+      for (let i = 1; i < list.length; i++) wait = Math.max(wait, list[i][0] - list[i - 1][1]);
+      listed.push([reader.id, Math.ceil(wait * STEP_SECONDS)]);
+    });
+    return listed.sort((a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : 1));
+  };
+}
+
+function listFigures(w, places) {
+  const figures = [], stats = w.population.stats, passed = readersPassed(w, places);
   const snapshot = w.population.behaviorSnapshot, residents = snapshot.length - stats.serviceUnits;
   const add = (id, group, place, wardrobe) => {
     if (figures.some(figure => figure.id === id)) throw new Error(`Two figures share the id ${id}`);
-    figures.push({ id, group, place, wardrobe: wardrobeSignature(wardrobe) });
+    figures.push({ id, group, place, wardrobe: wardrobeSignature(wardrobe), ...(place ? {} : { readers: passed(id) }) });
   };
   for (const { id, wardrobe } of w.population.wardrobes) add(id, 'resident', null, wardrobe);
   for (const { id, wardrobe } of w.districts.commuterWardrobes) add(id, 'commuter', null, wardrobe);
@@ -230,11 +262,11 @@ const world = await buildWorld();
 const built = performance.now();
 const located = world.listPlaces(world);
 const { seconds, cells } = walkingSeconds(world, located);
-const { figures, units } = listFigures(world);
+const { figures, units } = listFigures(world, located);
 const claims = located.find(place => place.name === CLAIMS_OFFICE);
 if (!claims) throw new Error(`The station no longer has a ${CLAIMS_OFFICE} office.`);
 const manifest = {
-  version: 1,
+  version: 2,
   station: { name: stationName(), claimsOffice: claims.id },
   pace: PACE,
   places: located.map(({ id, name, sector, deck, kind, trade, hours, staffed }) => ({ id, name, sector, deck, kind, trade, hours, staffed })),
@@ -248,7 +280,7 @@ const text = `{\n  "version": ${manifest.version},\n  "station": ${JSON.stringif
 if (JSON.stringify(JSON.parse(text)) !== JSON.stringify(manifest)) throw new Error('The manifest does not survive being written and read back.');
 
 const flat = seconds.flat().filter(value => value > 0);
-const summary = `${manifest.places.length} places (${manifest.places.filter(place => place.staffed).length} staffed), ${figures.length} figures, ${units.length} service units; walking ${Math.min(...flat)} to ${Math.max(...flat)} s over ${cells} cells; station built in ${Math.round(built - started)} ms, baked in ${Math.round(performance.now() - built)} ms`;
+const summary = `${manifest.places.length} places (${manifest.places.filter(place => place.staffed).length} staffed), ${figures.length} figures (${figures.filter(figure => figure.readers && figure.readers.length).length} pass a reader), ${units.length} service units; walking ${Math.min(...flat)} to ${Math.max(...flat)} s over ${cells} cells; station built in ${Math.round(built - started)} ms, baked in ${Math.round(performance.now() - built)} ms`;
 if (CHECK) {
   let committed = '';
   try { committed = readFileSync(manifestPath, 'utf8'); } catch { /* reported below */ }

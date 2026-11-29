@@ -24,6 +24,15 @@ export const TERMINALS = Object.freeze([
 // come from the market's own layout; only the trade is not published there.
 export const STALL_TRADES = Object.freeze({ 'stall-salt-static': 'produce', 'stall-hot-noodles': 'food', 'stall-second-orbit': 'salvage', 'stall-after-hours': 'salvage' });
 
+/** The kinds of place with a pass reader that reads whoever walks within reach of it. */
+export const READER_KINDS = Object.freeze(['terminal', 'gate', 'escalator']);
+/**
+ * How near a reader's standing point a figure must come to be read, in metres, and how far
+ * apart in height counts as the same floor. The bake promises a pass at a tighter reach than
+ * the game uses, so a figure the manifest says is read always is.
+ */
+export const READER_REACH = 3.2, READER_REACH_BAKED = 2.8, READER_FLOOR = 1.6;
+
 // '06–22' is minutes after midnight, open and close; a close before the open runs past midnight.
 export function parseHours(text) {
   if (text == null) return null;
